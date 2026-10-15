@@ -393,6 +393,9 @@ tr.bit-click{cursor:pointer}tr.bit-click:hover td{background:var(--gris-50)}
     <div class="nav-item" data-p="lm02" tabindex="0" role="button" onclick="go('lm02')">
       <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>Matriz de Registros (LM-02)
     </div>
+    <div class="nav-item" data-p="caratulas" tabindex="0" role="button" onclick="go('caratulas')" style="display:none">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 18 15 15"/></svg>Documentos para descargar
+    </div>
     <div class="nav-divider"></div>
     <div class="nav-label">ISO 9001 · NT 147</div>
     <div class="nav-item" data-p="hallazgos" tabindex="0" role="button" onclick="go('hallazgos')">
@@ -557,6 +560,17 @@ tr.bit-click{cursor:pointer}tr.bit-click:hover td{background:var(--gris-50)}
       <div class="card"><div class="tw"><table>
         <thead><tr><th>Código</th><th>Nombre</th><th>Carpeta</th><th>Tipo</th><th>Responsable</th><th>Versión</th><th>Estado</th><th>Acciones</th></tr></thead>
         <tbody id="todos-tbody"></tbody>
+      </table></div></div>
+    </div>
+
+    <div class="page" id="page-caratulas">
+      <div class="ph">
+        <div class="ph-text"><h1>Documentos para descargar</h1><p>Procedimientos vigentes de la Lista Maestra SGC-LM-01. La descarga entrega las 3 primeras páginas en PDF con sello «DOCUMENTO NO CONTROLADO» y queda registrada.</p></div>
+        <input id="car-buscar" type="search" placeholder="Buscar código o nombre…" oninput="renderCaratulas()" style="padding:7px 10px;border:1px solid var(--gris-300);border-radius:var(--radio-sm);font-size:13px;min-width:220px">
+      </div>
+      <div class="card"><div class="tw"><table>
+        <thead><tr><th>Código</th><th>Nombre del procedimiento</th><th>Versión</th><th>Vigencia</th><th>Descargar</th></tr></thead>
+        <tbody id="car-tbody"></tbody>
       </table></div></div>
     </div>
 
@@ -1471,6 +1485,7 @@ let MI_ROL = null;
 function esAdmin()  { return MI_ROL === 'Administrador'; }
 function esGestor() { return MI_ROL === 'Administrador' || MI_ROL === 'Gestor'; }
 function esLector() { return MI_ROL === 'Lector'; }
+function esComercial() { return MI_ROL === 'Comercial'; }
 
 async function cargarRol(userId) {
   if (!userId) { MI_ROL = 'Lector'; return; }
@@ -1497,6 +1512,12 @@ function aplicarRol() {
 
   const itemBitacora = document.querySelector('[data-p="bitacora"]');
   if (itemBitacora) itemBitacora.style.display = esAdmin() ? '' : 'none';
+
+  const itemCaratulas = document.querySelector('[data-p="caratulas"]');
+  if (itemCaratulas) itemCaratulas.style.display = (esGestor() || esComercial()) ? '' : 'none';
+  // Comercial: solo ve su pestaña
+  if (esComercial()) document.querySelectorAll('#sidebar .nav-item, #sidebar .nav-label, #sidebar .nav-divider')
+    .forEach(el => el.style.display = el.dataset.p === 'caratulas' ? '' : 'none');
 
   const badge = document.getElementById('rol-badge');
   if (badge) {
@@ -1555,6 +1576,7 @@ const bAudEstado = e => {
 };
 
 function go(p) {
+  if (esComercial()) p = 'caratulas';
   document.body.classList.remove('nav-open');
   document.querySelectorAll('.page').forEach(x => x.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
@@ -1566,12 +1588,12 @@ function go(p) {
     hallazgos: renderNC, reclamos: renderRec, auditoria: renderAud,
     revision: renderRevision, indicadores: renderKPI,
     temp: renderTemp, proveedores: renderProveedores,
-    capacitaciones: renderCapacitaciones, lm: renderLM, lm02: renderLM02,
+    capacitaciones: renderCapacitaciones, lm: renderLM, lm02: renderLM02, caratulas: renderCaratulas,
     bitacora: () => esAdmin() ? cargarBitacora() : go('inicio')
   };
   registrarUso('Acceso a módulo', p, PAGINAS[p] || p);
   if (fns[p]) fns[p]();
-  if (['inicio','carpetas','todos','lm','lm02','hallazgos','reclamos','auditoria','revision','indicadores','temp','proveedores','capacitaciones'].includes(p) && sb) {
+  if (['inicio','carpetas','todos','lm','lm02','caratulas','hallazgos','reclamos','auditoria','revision','indicadores','temp','proveedores','capacitaciones'].includes(p) && sb) {
     cargarDatos().then(() => { if (fns[p]) fns[p](); });
   }
 }
@@ -3486,8 +3508,37 @@ const PAGINAS = {
   inicio:'Inicio', carpetas:'Carpetas', todos:'Todos los documentos', lm:'Lista Maestra', lm02:'Matriz de Registros', hallazgos:'Hallazgos / NC',
   reclamos:'Reclamos', auditoria:'Auditorías', revision:'Revisión por la Dirección', indicadores:'Indicadores KPI',
   capacitaciones:'Capacitaciones', temp:'Control de temperatura', flota:'Flota', proveedores:'Proveedores',
-  mantencion:'Mantención', subir:'Subir documento', bitacora:'Bitácora', auth:'Sesión'
+  mantencion:'Mantención', subir:'Subir documento', bitacora:'Bitácora', auth:'Sesión', caratulas:'Documentos para descargar'
 };
+
+// ── Carátulas comerciales: copia no controlada generada por la Edge Function caratula-pdf ──
+function renderCaratulas() {
+  const q = (document.getElementById('car-buscar')?.value || '').toLowerCase();
+  const fila = d => `<tr><td><b>${d.codigo||''}</b></td><td>${d.nombre||''}</td><td>${d.version||''}</td><td>${d.fecha_vigencia||d.fecha_emision||'—'}</td>
+    <td><button class="btn btn-p btn-sm" onclick="descargarCaratula(${d.id}, this)">Descargar PDF</button></td></tr>`;
+  const docs = DOCS.filter(d => d.tipo === 'Procedimiento' && d.estado === 'Vigente' &&
+    `${d.codigo} ${d.nombre}`.toLowerCase().includes(q)).sort((a, b) => (a.codigo||'').localeCompare(b.codigo||''));
+  document.getElementById('car-tbody').innerHTML = docs.map(fila).join('') ||
+    '<tr><td colspan="5" style="text-align:center;color:var(--gris-500)">Sin procedimientos vigentes.</td></tr>';
+}
+
+async function descargarCaratula(id, btn) {
+  const txt = btn.textContent; btn.disabled = true; btn.textContent = 'Generando…';
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const r = await fetch(`${SB_URL}/functions/v1/caratula-pdf`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session?.access_token}`, apikey: SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ documento_id: id })
+    });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Error ${r.status}`);
+    const nombre = (r.headers.get('Content-Disposition') || '').match(/filename="(.+)"/)?.[1] || 'caratula.pdf';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await r.blob()); a.download = nombre; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  } catch (e) { toast('No se pudo descargar: ' + e.message); }
+  finally { btn.disabled = false; btn.textContent = txt; }
+}
 const TABLAS_BIT = {
   auditorias:'Auditorías', capacitacion_registros:'Registro de capacitaciones', capacitaciones:'Capacitaciones',
   capacitacion_moodle:'Capacitaciones Moodle', documentos:'Documentos', registros_matriz:'Matriz de registros (LM-02)', hallazgos:'Hallazgos / NC',
