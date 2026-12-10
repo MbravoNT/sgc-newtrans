@@ -1428,6 +1428,7 @@ tr.bit-click{cursor:pointer}tr.bit-click:hover td{background:var(--gris-50)}
           <select id="edit-doc-estado"><option>Borrador controlado</option><option>Pendiente emisión</option><option>Pendiente aprobación/publicación</option><option>En revisión</option><option>Vigente</option><option>Obsoleto</option></select>
         </div>
       </div>
+      <div class="field"><label>Carpeta</label><select id="edit-doc-carpeta"></select></div>
       <div class="fr">
         <div class="field"><label>Responsable</label><input type="text" id="edit-doc-responsable" /></div>
         <div class="field"><label>Fecha de emisión</label><input type="date" id="edit-doc-fecha" /></div>
@@ -2998,6 +2999,9 @@ function abrirEditDoc(id) {
   document.getElementById('edit-doc-nombre').value = d.nombre || '';
   document.getElementById('edit-doc-tipo').value = d.tipo || 'Procedimiento';
   document.getElementById('edit-doc-estado').value = d.estado || 'Vigente';
+  const selC = document.getElementById('edit-doc-carpeta');
+  selC.innerHTML = CARPETAS.map(c => `<option value="${c.id}">${c.nombre}</option>`).join('');
+  selC.value = d.carpeta_id;
   document.getElementById('edit-doc-responsable').value = d.responsable || '';
   document.getElementById('edit-doc-fecha').value = d.fecha_emision || '';
   document.getElementById('edit-doc-desc').value = d.descripcion || '';
@@ -3049,7 +3053,9 @@ async function guardarEditDoc() {
 
   if (docActual?.carpeta_id === OBS && estado !== 'Obsoleto') { toast('Un documento obsoleto no se reactiva: emite una nueva versión.'); return; }
   const updates = { codigo, nombre, version, tipo, estado, responsable, fecha_emision: fecha, descripcion: desc, url_archivo };
+  updates.carpeta_id = document.getElementById('edit-doc-carpeta').value || docActual.carpeta_id;
   if (estado === 'Obsoleto') updates.carpeta_id = OBS;
+  else if (updates.carpeta_id === OBS) updates.estado = 'Obsoleto';
   document.querySelectorAll('#edit-doc-lm [data-lm]').forEach(el => updates[el.dataset.lm] = el.value.trim() || null);
   if (estado === 'Vigente' && updates.origen !== 'Externo' && !updates.fecha_vigencia) { toast('Un documento Vigente requiere fecha de vigencia (LM-01).'); return; }
   const { error } = await sb.from('documentos').update(updates).eq('id', id);
