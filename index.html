@@ -3057,7 +3057,7 @@ async function guardarEditDoc() {
   if (estado === 'Obsoleto') updates.carpeta_id = OBS;
   else if (updates.carpeta_id === OBS) updates.estado = 'Obsoleto';
   document.querySelectorAll('#edit-doc-lm [data-lm]').forEach(el => updates[el.dataset.lm] = el.value.trim() || null);
-  if (estado === 'Vigente' && updates.origen !== 'Externo' && !updates.fecha_vigencia) { toast('Un documento Vigente requiere fecha de vigencia (LM-01).'); return; }
+  if (updates.estado === 'Vigente' && updates.origen !== 'Externo' && !updates.fecha_vigencia) { toast('Un documento Vigente requiere fecha de vigencia (LM-01).'); return; }
   const { error } = await sb.from('documentos').update(updates).eq('id', id);
   if (error) { toast('Error al guardar: ' + error.message); return; }
 
