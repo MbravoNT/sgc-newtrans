@@ -1528,6 +1528,7 @@ function aplicarRol() {
   }
 }
 
+const OBS = '99-obsoletos';
 const CARPETAS = [
   { id:'01-ctrl-doc',   nombre:'01 Control Documentario',       ico:'<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15l2 2 4-4"/>', clausula:'Cl. 7 — Soporte', desc:'Listado maestro, control de versiones, distribución de documentos' },
   { id:'01-gerencia',   nombre:'01 Gerencia General',           ico:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/>', clausula:'Cl. 5 — Liderazgo', desc:'Política de calidad, objetivos, organigrama, actas de gerencia' },
@@ -1547,7 +1548,8 @@ const CARPETAS = [
   { id:'16-prevencion', nombre:'16 Prevención',                 ico:'<polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>', clausula:'Cl. 6 — Planificación', desc:'Gestión de riesgos y oportunidades, plan de prevención' },
   { id:'cal-flota',     nombre:'Calificación flota',            ico:'<line x1="12" y1="2" x2="12" y2="22"/><path d="M17 5l-5 5-5-5"/><path d="M7 19l5-5 5 5"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M5 7l5 5-5 5"/><path d="M19 17l-5-5 5-5"/>', clausula:'NT 147 — Flota', desc:'Informes de calificación de vehículos refrigerados (INF-NTL-CAL-V-VEH-XX)' },
   { id:'cal-calib',     nombre:'Certificado de Calibración',    ico:'<path d="M12 22a10 10 0 110-20 10 10 0 010 20z"/><path d="M12 12l4-4"/><path d="M12 6v1M6 12h1M17 12h1"/>', clausula:'Cl. 7.1.5 — Metrología', desc:'Certificados de calibración de sensores y equipos de medición' },
-  { id:'diplomas',      nombre:'Diplomas',                      ico:'<circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>', clausula:'Cl. 7.2 — Competencias', desc:'Diplomas y certificados de capacitación del personal' },
+  { id:'99-obsoletos',  nombre:'99 Obsoletos',                  ico:'<polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/>', clausula:'Cl. 7.5.3 — Control documental', desc:'Documentos retirados de uso y versiones reemplazadas, conservados solo como historial. NO USAR' },
+  { id:'diplomas',      nombre:'Diplomas',                     ico:'<circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>', clausula:'Cl. 7.2 — Competencias', desc:'Diplomas y certificados de capacitación del personal' },
 ];
 
 let DOCS = [];
@@ -1756,7 +1758,7 @@ async function cargarDatos() {
       sb.from('capacitaciones').select('*').order('nombre'),
       sb.from('capacitacion_registros').select('*').order('fecha_completado', { ascending: false })
     ]);
-    if (docsRes.data) DOCS = docsRes.data.map(d => ({ ...d, desc: d.descripcion }))
+    if (docsRes.data) DOCS = docsRes.data.map(d => ({ ...d, desc: d.descripcion })).filter(d => esGestor() || d.carpeta_id !== OBS)
     if (docsRes.data) lmBadge();
     if (ncsRes.data)  NCS  = ncsRes.data;
     if (recsRes.data) RECS = recsRes.data;
@@ -1779,7 +1781,7 @@ async function cargarDatos() {
 }
 
 function poblarSelectCarpetas() {
-  const opts = CARPETAS.map(c => `<option value="${c.id}">${c.nombre}</option>`).join('');
+  const opts = CARPETAS.filter(c => c.id !== OBS || esGestor()).map(c => `<option value="${c.id}">${c.nombre}</option>`).join('');
   document.getElementById('d-carpeta').innerHTML = '<option value="">Seleccionar carpeta…</option>' + opts;
   document.getElementById('f-carpeta').innerHTML = '<option value="">Todas las carpetas</option>' + opts;
 }
@@ -1874,7 +1876,7 @@ function renderInicio() {
 }
 
 function renderCarpetas() {
-  document.getElementById('folder-grid').innerHTML = CARPETAS.map(c => {
+  document.getElementById('folder-grid').innerHTML = CARPETAS.filter(c => c.id !== OBS || esGestor()).map(c => {
     const cnt = DOCS.filter(d=>d.carpeta_id===c.id).length;
     return `
     <div class="folder-card" tabindex="0" role="button" onclick="verCarpeta('${c.id}')">
@@ -2557,7 +2559,7 @@ function selFile(i) { const f=i.files[0]; if(f) document.getElementById('fname')
 async function doSubir() {
   const cod  = document.getElementById('d-codigo').value.trim();
   const nom  = document.getElementById('d-nombre').value.trim();
-  const carp = document.getElementById('d-carpeta').value;
+  let carp = document.getElementById('d-carpeta').value;
   const tipo = document.getElementById('d-tipo').value;
   const resp = document.getElementById('d-responsable').value.trim();
   const fech = document.getElementById('d-fecha').value;
@@ -2566,6 +2568,7 @@ async function doSubir() {
   const desc = document.getElementById('d-desc').value.trim();
   const file = document.getElementById('d-file').files[0];
   if (!cod||!nom||!carp||!tipo||!resp||!fech) { toast('Completa todos los campos obligatorios (*)'); return; }
+  if (est === 'Obsoleto') carp = OBS;
 
   let url = null;
   if (file && !DEMO && sb) {
@@ -3044,7 +3047,9 @@ async function guardarEditDoc() {
     url_archivo = urlData?.publicUrl || null;
   }
 
+  if (docActual?.carpeta_id === OBS && estado !== 'Obsoleto') { toast('Un documento obsoleto no se reactiva: emite una nueva versión.'); return; }
   const updates = { codigo, nombre, version, tipo, estado, responsable, fecha_emision: fecha, descripcion: desc, url_archivo };
+  if (estado === 'Obsoleto') updates.carpeta_id = OBS;
   document.querySelectorAll('#edit-doc-lm [data-lm]').forEach(el => updates[el.dataset.lm] = el.value.trim() || null);
   if (estado === 'Vigente' && updates.origen !== 'Externo' && !updates.fecha_vigencia) { toast('Un documento Vigente requiere fecha de vigencia (LM-01).'); return; }
   const { error } = await sb.from('documentos').update(updates).eq('id', id);
