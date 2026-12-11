@@ -426,6 +426,9 @@ tr.bit-click{cursor:pointer}tr.bit-click:hover td{background:var(--gris-50)}
       <svg viewBox="0 0 24 24"><path d="M14 14.76V3.5a2.5 2.5 0 00-5 0v11.26a4.5 4.5 0 105 0z"/></svg>Control de temperatura
       <span class="nav-pill np-rojo" id="temp-badge" style="display:none">!</span>
     </div>
+    <div class="nav-item" data-p="plagas" tabindex="0" role="button" onclick="go('plagas')">
+      <svg viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z"/></svg>Control de plagas
+    </div>
     <div class="nav-item" data-p="flota" tabindex="0" role="button" onclick="go('flota')">
       <svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Calificación de flota
     </div>
@@ -920,6 +923,29 @@ tr.bit-click{cursor:pointer}tr.bit-click:hover td{background:var(--gris-50)}
       </div>
     </div>
 
+    <div class="page" id="page-plagas">
+      <div class="ph">
+        <div class="ph-text"><h1>Control de plagas</h1><p>Certificados de servicio MIP de Empresas Capurro — Cl. 8 Operación · carpeta 09.</p></div>
+        <button class="btn btn-p" id="pl-btn-nuevo" style="display:none" onclick="abrirPlaga()">
+          <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Cargar certificado
+        </button>
+      </div>
+      <div class="card" id="pl-resumen" style="margin-bottom:14px;font-size:13px"></div>
+      <div class="card">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+          <select id="pl-f-zona" onchange="plFiltroZona()" aria-label="Zona"></select>
+          <select id="pl-f-ciudad" onchange="renderPlagas()" aria-label="Ciudad"></select>
+          <select id="pl-f-anio" onchange="renderPlagas()" aria-label="Año"></select>
+        </div>
+        <div class="tw"><table>
+          <thead><tr><th>Ciudad</th><th>N° certificado</th><th>Emisión</th><th>Vence</th><th>Estado</th><th>Tipo</th><th>Ámbito</th><th>PDF</th><th>Acciones</th></tr></thead>
+          <tbody id="pl-tbody">
+            <tr><td colspan="9" style="text-align:center;padding:32px;color:var(--gris-500)">Cargando…</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+    </div>
+
     <div class="page" id="page-mantencion">
       <div class="ph"><div class="ph-text"><h1>Mantención de flota</h1><p>Control de mantenciones preventivas — cl. 8.5 ISO 9001:2015.</p></div></div>
       <div class="card">
@@ -1405,6 +1431,46 @@ tr.bit-click{cursor:pointer}tr.bit-click:hover td{background:var(--gris-50)}
   </div>
 </div>
 
+<!-- MODAL CERTIFICADO PLAGAS -->
+<div class="modal-overlay" id="modal-plaga">
+  <div class="modal" style="max-width:640px">
+    <div class="mh"><h2 id="modal-plaga-title">Cargar certificado MIP</h2><button class="mclose" onclick="cerrarPlaga()"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="mb">
+      <input type="hidden" id="pl-id" />
+      <div class="fr">
+        <div class="field"><label>Zona *</label><select id="pl-zona" onchange="plZonaChange()"></select></div>
+        <div class="field"><label>Ciudad *</label><select id="pl-ciudad"></select></div>
+      </div>
+      <div class="fr">
+        <div class="field"><label>N° de certificado *</label><input type="text" id="pl-ncert" placeholder="Ej: 110244" /></div>
+        <div class="field"><label>Tipo de servicio *</label>
+          <select id="pl-tipo"><option>Programa</option><option>Asistencia</option></select>
+        </div>
+      </div>
+      <div class="fr">
+        <div class="field"><label>Fecha de emisión *</label><input type="date" id="pl-emision" oninput="plCalcVence()" /></div>
+        <div class="field"><label>Vigencia (días) *</label><input type="number" id="pl-vig" min="1" value="30" oninput="plCalcVence()" /></div>
+      </div>
+      <div class="field"><label>Vence</label><input type="text" id="pl-vence" readonly placeholder="Se calcula con emisión + vigencia" /></div>
+      <div class="fr">
+        <div class="field"><label>Hora de inicio</label><input type="time" id="pl-hini" /></div>
+        <div class="field"><label>Hora de término</label><input type="time" id="pl-hfin" /></div>
+      </div>
+      <div class="field"><label>Ámbito tratado *</label>
+        <label style="font-weight:400;display:inline-flex;align-items:center;gap:6px;margin-right:16px"><input type="checkbox" id="pl-amb-inst" style="width:auto" checked /> Instalaciones</label>
+        <label style="font-weight:400;display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="pl-amb-veh" style="width:auto" /> Vehículos</label>
+      </div>
+      <div class="field"><label>Patentes sanitizadas</label><textarea id="pl-patentes" placeholder="Separadas por coma o espacio. Ej: DCXP82, HWGK26" style="min-height:50px"></textarea></div>
+      <div class="field"><label id="pl-archivo-lbl">Certificado PDF *</label>
+        <input type="file" id="pl-archivo" accept="application/pdf" />
+        <small id="pl-archivo-actual" style="color:var(--gris-500)"></small>
+      </div>
+      <div class="field"><label>Observaciones</label><textarea id="pl-obs" placeholder="Notas adicionales…" style="min-height:55px"></textarea></div>
+    </div>
+    <div class="mf"><button class="btn btn-s" onclick="cerrarPlaga()">Cancelar</button><button class="btn btn-p" id="pl-btn-guardar" onclick="guardarPlaga()">Guardar</button></div>
+  </div>
+</div>
+
 <!-- MODAL EDITAR DOCUMENTO -->
 <div class="modal-overlay" id="modal-edit-doc">
   <div class="modal">
@@ -1590,13 +1656,13 @@ function go(p) {
     inicio: renderInicio, carpetas: renderCarpetas, todos: () => renderTodos(DOCS),
     hallazgos: renderNC, reclamos: renderRec, auditoria: renderAud,
     revision: renderRevision, indicadores: renderKPI,
-    temp: renderTemp, proveedores: renderProveedores,
+    temp: renderTemp, proveedores: renderProveedores, plagas: renderPlagas,
     capacitaciones: renderCapacitaciones, lm: renderLM, lm02: renderLM02, caratulas: renderCaratulas,
     bitacora: () => esAdmin() ? cargarBitacora() : go('inicio')
   };
   registrarUso('Acceso a módulo', p, PAGINAS[p] || p);
   if (fns[p]) fns[p]();
-  if (['inicio','carpetas','todos','lm','lm02','caratulas','hallazgos','reclamos','auditoria','revision','indicadores','temp','proveedores','capacitaciones'].includes(p) && sb) {
+  if (['inicio','carpetas','todos','lm','lm02','caratulas','hallazgos','reclamos','auditoria','revision','indicadores','temp','proveedores','plagas','capacitaciones'].includes(p) && sb) {
     cargarDatos().then(() => { if (fns[p]) fns[p](); });
   }
 }
@@ -1742,12 +1808,13 @@ let REVS = [];
 let KPIS = [];
 let TEMPS = [];
 let PROVS = [];
+let PLAGAS = [];
 let CURSOS = [];
 let CAP_REGS = [];
 
 async function cargarDatos() {
   try {
-    const [docsRes, ncsRes, recsRes, audsRes, revRes, kpiRes, tempRes, provRes, cursosRes, capRes] = await Promise.all([
+    const [docsRes, ncsRes, recsRes, audsRes, revRes, kpiRes, tempRes, provRes, cursosRes, capRes, plagasRes] = await Promise.all([
       sb.from('documentos').select('*').order('created_at', { ascending: false }),
       sb.from('hallazgos').select('*').order('created_at', { ascending: false }),
       sb.from('reclamos').select('*').order('created_at', { ascending: false }),
@@ -1757,7 +1824,8 @@ async function cargarDatos() {
       sb.from('temp_alertas').select('*').order('fecha', { ascending: false }),
       sb.from('proveedores').select('*').order('nombre'),
       sb.from('capacitaciones').select('*').order('nombre'),
-      sb.from('capacitacion_registros').select('*').order('fecha_completado', { ascending: false })
+      sb.from('capacitacion_registros').select('*').order('fecha_completado', { ascending: false }),
+      sb.from('plagas_certificados').select('*').order('fecha_emision', { ascending: false })
     ]);
     if (docsRes.data) DOCS = docsRes.data.map(d => ({ ...d, desc: d.descripcion })).filter(d => esGestor() || d.carpeta_id !== OBS)
     if (docsRes.data) lmBadge();
@@ -1770,6 +1838,7 @@ async function cargarDatos() {
     if (provRes.data) PROVS = provRes.data;
     if (cursosRes.data) CURSOS = cursosRes.data;
     if (capRes.data)    CAP_REGS = capRes.data;
+    if (plagasRes.data) PLAGAS = plagasRes.data;
     // ponytail: PostgREST devuelve máx. 1000 filas; si se suben muchos cursos, filtrar por curso en la consulta
     const rm = await sb.from('registros_matriz').select('*').order('orden');
     if (rm.data) LM02 = rm.data;
@@ -2988,6 +3057,207 @@ async function delProv(id) {
 }
 
 // ═══════════════════════════════════════
+// CONTROL DE PLAGAS — certificados MIP (Empresas Capurro)
+// ═══════════════════════════════════════
+const PLAGA_ZONAS = {
+  'Norte': ['Antofagasta','Arica','Calama','Copiapó','Iquique','La Serena'],
+  'Centro': ['Quilpué'],
+  'Centro Sur': ['Curicó','Rancagua'],
+  'Los Angeles': ['Chillán','Los Angeles','Puerto Montt','Temuco','Valdivia'],
+  'Metropolitana': ['Quilicura'],
+  'Sur': ['Concepción','Punta Arenas','Talca']
+};
+const plEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const plVal = id => document.getElementById(id).value;
+const plHoy = () => new Date().toLocaleDateString('en-CA');
+const plOpts = (items, todas) => (todas ? `<option value="">${todas}</option>` : '') + items.map(i => `<option>${plEsc(i)}</option>`).join('');
+
+function plEstado(venc) {
+  const d = Math.round((new Date(venc + 'T00:00:00') - new Date(plHoy() + 'T00:00:00')) / 864e5);
+  return d < 0 ? 'Vencido' : d <= 7 ? 'Por vencer' : 'Vigente';
+}
+
+function plVence(emision, dias) {
+  const d = new Date(emision + 'T00:00:00');
+  d.setDate(d.getDate() + dias);
+  return d.toLocaleDateString('en-CA');
+}
+
+// ponytail: "vigente" = último certificado por ciudad y ámbito; el resto es histórico. Sin calendario de visitas no se detectan meses faltantes.
+function plUltimos() {
+  const ult = {};
+  PLAGAS.forEach(p => (p.ambito || []).forEach(a => {
+    const k = p.ciudad + '|' + a;
+    if (!ult[k] || p.fecha_emision > ult[k].fecha_emision) ult[k] = p;
+  }));
+  return new Set(Object.values(ult).map(p => p.id));
+}
+
+function plFiltroZona() {
+  const z = plVal('pl-f-zona');
+  const ciudades = z ? PLAGA_ZONAS[z] : Object.values(PLAGA_ZONAS).flat();
+  document.getElementById('pl-f-ciudad').innerHTML = plOpts(ciudades, 'Todas las ciudades');
+  renderPlagas();
+}
+
+function renderPlagas() {
+  const tbody = document.getElementById('pl-tbody');
+  if (!tbody) return;
+  const fz = document.getElementById('pl-f-zona');
+  if (!fz.options.length) {
+    fz.innerHTML = plOpts(Object.keys(PLAGA_ZONAS), 'Todas las zonas');
+    document.getElementById('pl-f-ciudad').innerHTML = plOpts(Object.values(PLAGA_ZONAS).flat(), 'Todas las ciudades');
+  }
+  const fa = document.getElementById('pl-f-anio');
+  const anios = [...new Set(PLAGAS.map(p => p.fecha_emision.slice(0, 4)))].sort().reverse();
+  const anioSel = fa.value;
+  fa.innerHTML = plOpts(anios, 'Todos los años');
+  fa.value = anios.includes(anioSel) ? anioSel : '';
+  document.getElementById('pl-btn-nuevo').style.display = esGestor() ? '' : 'none';
+
+  // Resumen: ciudades con al menos un certificado no vencido
+  const todas = Object.values(PLAGA_ZONAS).flat();
+  const ok = new Set(PLAGAS.filter(p => plEstado(p.fecha_vencimiento) !== 'Vencido').map(p => p.ciudad));
+  const sin = todas.filter(c => !ok.has(c));
+  document.getElementById('pl-resumen').innerHTML =
+    `<strong>${todas.length - sin.length} de ${todas.length}</strong> ciudades con certificado vigente.` +
+    (sin.length ? ` <span style="color:var(--rojo)">Sin certificado vigente: ${sin.map(plEsc).join(', ')}.</span>` : '');
+
+  const ult = plUltimos();
+  const m = {'Vigente':'b-ok','Por vencer':'b-rev','Vencido':'b-rojo','Histórico':'b-obs'};
+  const z = plVal('pl-f-zona'), c = plVal('pl-f-ciudad'), a = plVal('pl-f-anio');
+  const lista = PLAGAS.filter(p => (!z || p.zona === z) && (!c || p.ciudad === c) && (!a || p.fecha_emision.startsWith(a)));
+  tbody.innerHTML = lista.length ? lista.map(p => {
+    const est = ult.has(p.id) ? plEstado(p.fecha_vencimiento) : 'Histórico';
+    const pat = (p.patentes || []).length;
+    return `<tr>
+      <td><strong>${plEsc(p.ciudad)}</strong><br><small style="color:var(--gris-500)">${plEsc(p.zona)}</small></td>
+      <td>${plEsc(p.n_certificado)}</td>
+      <td>${fFecha(p.fecha_emision)}</td>
+      <td>${fFecha(p.fecha_vencimiento)}</td>
+      <td><span class="badge ${m[est]}">${est}</span></td>
+      <td>${plEsc(p.tipo_servicio)}</td>
+      <td>${(p.ambito || []).map(plEsc).join(' · ')}${pat ? `<br><small style="color:var(--gris-500)">${pat} patente${pat !== 1 ? 's' : ''}</small>` : ''}</td>
+      <td>${p.archivo_url ? `<button class="btn btn-s btn-sm" onclick="plVer(${p.id})">Ver</button>` : '—'}</td>
+      <td><div style="display:flex;gap:4px">
+        ${esGestor() ? `<button class="btn btn-s btn-sm" onclick="editarPlaga(${p.id})">Editar</button>` : ''}
+        ${esAdmin() ? `<button class="btn btn-r btn-sm" onclick="delPlaga(${p.id})">✕</button>` : ''}
+      </div></td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="9" style="text-align:center;padding:32px;color:var(--gris-500)">Sin certificados para este filtro.</td></tr>';
+}
+
+function plVer(id) {
+  const p = PLAGAS.find(x => x.id === id);
+  if (p?.archivo_url) abrirPDF(p.archivo_url, 'Certificado MIP N° ' + p.n_certificado);
+}
+
+function plZonaChange(ciudad) {
+  document.getElementById('pl-ciudad').innerHTML = plOpts(PLAGA_ZONAS[plVal('pl-zona')] || []);
+  if (ciudad) document.getElementById('pl-ciudad').value = ciudad;
+}
+
+function plCalcVence() {
+  const e = plVal('pl-emision'), d = parseInt(plVal('pl-vig'), 10);
+  document.getElementById('pl-vence').value = e && d > 0 ? fFecha(plVence(e, d)) : '';
+}
+
+function abrirPlaga() {
+  ['pl-id','pl-ncert','pl-emision','pl-patentes','pl-hini','pl-hfin','pl-obs','pl-archivo'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('modal-plaga-title').textContent = 'Cargar certificado MIP';
+  document.getElementById('pl-zona').innerHTML = plOpts(Object.keys(PLAGA_ZONAS));
+  plZonaChange();
+  document.getElementById('pl-tipo').value = 'Programa';
+  document.getElementById('pl-vig').value = 30;
+  document.getElementById('pl-amb-inst').checked = true;
+  document.getElementById('pl-amb-veh').checked = false;
+  document.getElementById('pl-archivo-lbl').textContent = 'Certificado PDF *';
+  document.getElementById('pl-archivo-actual').textContent = '';
+  plCalcVence();
+  document.getElementById('modal-plaga').classList.add('open');
+}
+
+function editarPlaga(id) {
+  const p = PLAGAS.find(x => x.id === id);
+  if (!p) return;
+  abrirPlaga();
+  document.getElementById('pl-id').value = p.id;
+  document.getElementById('modal-plaga-title').textContent = 'Editar certificado MIP';
+  document.getElementById('pl-zona').value = p.zona;
+  plZonaChange(p.ciudad);
+  document.getElementById('pl-ncert').value = p.n_certificado;
+  document.getElementById('pl-tipo').value = p.tipo_servicio;
+  document.getElementById('pl-emision').value = p.fecha_emision;
+  document.getElementById('pl-vig').value = p.vigencia_dias;
+  document.getElementById('pl-hini').value = (p.hora_inicio || '').slice(0, 5);
+  document.getElementById('pl-hfin').value = (p.hora_termino || '').slice(0, 5);
+  document.getElementById('pl-amb-inst').checked = (p.ambito || []).includes('Instalaciones');
+  document.getElementById('pl-amb-veh').checked = (p.ambito || []).includes('Vehículos');
+  document.getElementById('pl-patentes').value = (p.patentes || []).join(', ');
+  document.getElementById('pl-obs').value = p.observaciones || '';
+  document.getElementById('pl-archivo-lbl').textContent = 'Reemplazar PDF (opcional)';
+  document.getElementById('pl-archivo-actual').textContent = p.archivo_path ? 'Actual: ' + p.archivo_path.split('/').pop() : '';
+  plCalcVence();
+}
+
+function cerrarPlaga() { document.getElementById('modal-plaga').classList.remove('open'); }
+
+async function guardarPlaga() {
+  const id = plVal('pl-id');
+  const ambito = [document.getElementById('pl-amb-inst').checked && 'Instalaciones', document.getElementById('pl-amb-veh').checked && 'Vehículos'].filter(Boolean);
+  const p = {
+    zona: plVal('pl-zona'), ciudad: plVal('pl-ciudad'),
+    n_certificado: plVal('pl-ncert').trim(),
+    fecha_emision: plVal('pl-emision'),
+    vigencia_dias: parseInt(plVal('pl-vig'), 10),
+    tipo_servicio: plVal('pl-tipo'),
+    ambito,
+    patentes: [...new Set(plVal('pl-patentes').toUpperCase().split(/[\s,;]+/).filter(Boolean))],
+    hora_inicio: plVal('pl-hini') || null,
+    hora_termino: plVal('pl-hfin') || null,
+    observaciones: plVal('pl-obs').trim()
+  };
+  const file = document.getElementById('pl-archivo').files[0];
+  if (!p.zona || !p.ciudad || !p.n_certificado || !p.fecha_emision || !(p.vigencia_dias > 0)) { toast('Completa zona, ciudad, N° de certificado, emisión y vigencia.'); return; }
+  if (!ambito.length) { toast('Marca al menos un ámbito tratado.'); return; }
+  if (!id && !file) { toast('Adjunta el PDF del certificado.'); return; }
+  if (file && file.type !== 'application/pdf') { toast('El archivo debe ser un PDF.'); return; }
+  if (PLAGAS.some(x => String(x.id) !== id && x.ciudad === p.ciudad && x.n_certificado === p.n_certificado)) { toast('Ya existe ese N° de certificado en esa ciudad.'); return; }
+
+  const btn = document.getElementById('pl-btn-guardar');
+  btn.disabled = true;
+  try {
+    if (file) {
+      const slug = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9._-]+/g, '-');
+      const path = `09-plagas/${slug(p.zona)}/${slug(p.ciudad)}/${p.fecha_emision.slice(0, 4)}/${slug(p.n_certificado)}.pdf`;
+      const { error: upErr } = await sb.storage.from('sgc - docs').upload(path, file, { upsert: true, contentType: 'application/pdf' });
+      if (upErr) { toast('Error al subir el PDF: ' + upErr.message); return; }
+      p.archivo_path = path;
+      p.archivo_url = sb.storage.from('sgc - docs').getPublicUrl(path).data.publicUrl;
+    }
+    const { error } = id
+      ? await sb.from('plagas_certificados').update(p).eq('id', id)
+      : await sb.from('plagas_certificados').insert([p]);
+    if (error) { toast('Error: ' + error.message); return; }
+    await cargarDatos();
+    cerrarPlaga();
+    renderPlagas();
+    toast(id ? 'Certificado actualizado.' : `Certificado N° ${p.n_certificado} cargado.`);
+  } finally { btn.disabled = false; }
+}
+
+async function delPlaga(id) {
+  const p = PLAGAS.find(x => x.id === id);
+  if (!p || !await confirmar(`¿Eliminar el certificado N° ${p.n_certificado} de ${p.ciudad}?`)) return;
+  const { error } = await sb.from('plagas_certificados').delete().eq('id', id);
+  if (error) { toast('Error: ' + error.message); return; }
+  if (p.archivo_path) await sb.storage.from('sgc - docs').remove([p.archivo_path]);
+  await cargarDatos();
+  renderPlagas();
+  toast('Certificado eliminado.');
+}
+
+// ═══════════════════════════════════════
 // EDITAR DOCUMENTO
 // ═══════════════════════════════════════
 function abrirEditDoc(id) {
@@ -3518,7 +3788,7 @@ async function delCurso(id) {
 const PAGINAS = {
   inicio:'Inicio', carpetas:'Carpetas', todos:'Todos los documentos', lm:'Lista Maestra', lm02:'Matriz de Registros', hallazgos:'Hallazgos / NC',
   reclamos:'Reclamos', auditoria:'Auditorías', revision:'Revisión por la Dirección', indicadores:'Indicadores KPI',
-  capacitaciones:'Capacitaciones', temp:'Control de temperatura', flota:'Flota', proveedores:'Proveedores',
+  capacitaciones:'Capacitaciones', plagas:'Control de plagas', temp:'Control de temperatura', flota:'Flota', proveedores:'Proveedores',
   mantencion:'Mantención', subir:'Subir documento', bitacora:'Bitácora', auth:'Sesión', caratulas:'Documentos para descargar'
 };
 
