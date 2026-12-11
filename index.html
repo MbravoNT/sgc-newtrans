@@ -1445,7 +1445,7 @@ tr.bit-click{cursor:pointer}tr.bit-click:hover td{background:var(--gris-50)}
       <div class="fr">
         <div class="field"><label>N° de certificado *</label><input type="text" id="pl-ncert" placeholder="Ej: 110244" /></div>
         <div class="field"><label>Tipo de servicio *</label>
-          <select id="pl-tipo"><option>Programa</option><option>Asistencia</option></select>
+          <select id="pl-tipo"><option>Programa</option><option>Asistencia</option><option>Repaso</option></select>
         </div>
       </div>
       <div class="fr">
@@ -3295,7 +3295,7 @@ function plmParse(nombre) {
   return {
     nombre, ciudad, zona: ciudad && plmZonaDe(ciudad), ciudadNombre: !!ciudad, ncert: m && m[1],
     emision: f ? `${f[3]}-${f[2]}-${f[1]}` : '',
-    tipo: n.includes('ASISTENCIA') ? 'Asistencia' : 'Programa',
+    tipo: n.includes('ASISTENCIA') ? 'Asistencia' : n.includes('REPASO') ? 'Repaso' : 'Programa',
     ambito: n.includes('VEHICULO') ? ['Vehículos'] : null, ambitoNombre: n.includes('VEHICULO')
   };
 }
