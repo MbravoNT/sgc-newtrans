@@ -1479,6 +1479,11 @@ tr.bit-click{cursor:pointer}tr.bit-click:hover td{background:var(--gris-50)}
     <div class="mb">
       <div class="field"><label>PDF de Capurro (puedes elegir varios)</label><input type="file" id="plm-files" accept="application/pdf" multiple onchange="plmLeer(this.files)" /></div>
       <p style="font-size:12px;color:var(--text-3,#777);margin:6px 0 10px">El N°, la fecha y la ciudad se leen del nombre del archivo. Si falta la fecha (Quilicura), escríbela en la fila.</p>
+      <div class="fr">
+        <div class="field"><label>Ciudad si el nombre no la trae</label><select id="plm-ciudad-def" onchange="plmDefectos()"></select></div>
+        <div class="field"><label>Ámbito si el nombre no lo indica</label><select id="plm-amb-def" onchange="plmDefectos()"><option>Instalaciones</option><option>Vehículos</option></select></div>
+        <div class="field"><label>Observación para todos (ej: CD, Taller)</label><input type="text" id="plm-obs" placeholder="Opcional" /></div>
+      </div>
       <div id="plm-resumen" style="font-size:13px;margin-bottom:8px"></div>
       <div style="max-height:46vh;overflow:auto"><table style="width:100%;font-size:12px"><thead><tr><th>Archivo</th><th>Ciudad</th><th>N°</th><th>Emisión</th><th>Tipo</th><th>Ámbito</th><th>Estado</th></tr></thead><tbody id="plm-tbody"></tbody></table></div>
     </div>
@@ -3281,12 +3286,13 @@ const plmZonaDe = c => Object.keys(PLAGA_ZONAS).find(z => PLAGA_ZONAS[z].include
 function plmParse(nombre) {
   const n = plmNorm(nombre);
   const ciudad = Object.values(PLAGA_ZONAS).flat().sort((a, b) => b.length - a.length).find(c => n.includes(plmNorm(c)));
-  const m = n.match(/N[°º]?\s*(\d{4,7})/), f = n.match(/^(\d{2})-(\d{2})-(\d{4})/);
+  // N°: "N° 110244"; si no lo trae, el último número de 4-7 dígitos antes de ".pdf"
+  const m = n.match(/N[°º]\s*(\d{4,7})/) || n.match(/(\d{4,7})\s*\.PDF$/), f = n.match(/^(\d{2})\s*-\s*(\d{2})\s*-\s*(\d{4})/);
   return {
-    nombre, ciudad, zona: ciudad && plmZonaDe(ciudad), ncert: m && m[1],
+    nombre, ciudad, zona: ciudad && plmZonaDe(ciudad), ciudadNombre: !!ciudad, ncert: m && m[1],
     emision: f ? `${f[3]}-${f[2]}-${f[1]}` : '',
     tipo: n.includes('ASISTENCIA') ? 'Asistencia' : 'Programa',
-    ambito: n.includes('VEHICULO') ? ['Vehículos'] : ['Instalaciones']
+    ambito: n.includes('VEHICULO') ? ['Vehículos'] : null, ambitoNombre: n.includes('VEHICULO')
   };
 }
 let PLM = [];
@@ -3299,6 +3305,16 @@ function plmEstado(r, i) {
 }
 function plmLeer(files) {
   PLM = [...files].filter(f => f.type === 'application/pdf').map(f => ({ ...plmParse(f.name), file: f }));
+  plmDefectos();
+}
+// Completa lo que el nombre no trae con los valores por defecto del formulario.
+function plmDefectos() {
+  const c = plVal('plm-ciudad-def'), a = plVal('plm-amb-def');
+  PLM.forEach(r => {
+    if (!r.ciudadNombre) { r.ciudad = c || undefined; r.zona = c ? plmZonaDe(c) : undefined; }
+    if (!r.ambitoNombre) r.ambito = [a];
+    else r.ambito = ['Vehículos'];
+  });
   plmRender();
 }
 function plmFecha(i, v) { PLM[i].emision = v; plmRender(true); }
@@ -3311,10 +3327,12 @@ function plmRender(keep) {
     <td>${r.tipo}</td><td>${r.ambito.join(', ')}</td>
     <td><span class="badge ${est[i] === 'OK' ? 'b-ok' : est[i] === 'Falta fecha' ? 'b-rev' : 'b-rojo'}">${est[i]}</span></td></tr>`).join('');
   const ok = est.filter(e => e === 'OK').length;
-  document.getElementById('plm-resumen').textContent = PLM.length ? `${ok} de ${PLM.length} listos para cargar. Los demás se omiten.` : '';
+  document.getElementById('plm-resumen').textContent = !PLM.length ? '' : ok ? `${ok} de ${PLM.length} listos para cargar. Los demás se omiten.` : 'Ningún archivo está listo: elige la ciudad arriba o escribe la fecha que falta en cada fila.';
   document.getElementById('plm-btn').disabled = !ok;
 }
-function abrirMasivoPlaga() { PLM = []; document.getElementById('plm-files').value = ''; plmRender(); document.getElementById('modal-plaga-masivo').classList.add('open'); }
+function abrirMasivoPlaga() {
+  document.getElementById('plm-ciudad-def').innerHTML = plOpts(Object.values(PLAGA_ZONAS).flat().sort(), '— elegir —');
+  PLM = []; document.getElementById('plm-files').value = ''; plmRender(); document.getElementById('modal-plaga-masivo').classList.add('open'); }
 function cerrarMasivoPlaga() { document.getElementById('modal-plaga-masivo').classList.remove('open'); }
 async function guardarMasivoPlaga() {
   const btn = document.getElementById('plm-btn'), res = document.getElementById('plm-resumen');
@@ -3328,7 +3346,7 @@ async function guardarMasivoPlaga() {
     const { error: e1 } = await sb.storage.from('sgc - docs').upload(path, r.file, { upsert: true, contentType: 'application/pdf' });
     const { error: e2 } = e1 ? { error: e1 } : await sb.from('plagas_certificados').insert([{
       zona: r.zona, ciudad: r.ciudad, n_certificado: r.ncert, fecha_emision: r.emision, vigencia_dias: 30,
-      tipo_servicio: r.tipo, ambito: r.ambito, patentes: [], archivo_path: path,
+      tipo_servicio: r.tipo, ambito: r.ambito, patentes: [], observaciones: plVal('plm-obs').trim(), archivo_path: path,
       archivo_url: sb.storage.from('sgc - docs').getPublicUrl(path).data.publicUrl
     }]);
     e2 ? fallos.push(`${r.ciudad} N° ${r.ncert}: ${e2.message}`) : hechos++;
