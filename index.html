@@ -1484,6 +1484,10 @@ tr.bit-click{cursor:pointer}tr.bit-click:hover td{background:var(--gris-50)}
         <div class="field"><label>Ámbito si el nombre no lo indica</label><select id="plm-amb-def" onchange="plmDefectos()"><option>Instalaciones</option><option>Vehículos</option></select></div>
         <div class="field"><label>Observación para todos (ej: CD, Taller)</label><input type="text" id="plm-obs" placeholder="Opcional" /></div>
       </div>
+      <details style="margin-bottom:8px"><summary style="cursor:pointer;font-size:13px">Pegar fechas (opcional)</summary>
+        <textarea id="plm-fechas" rows="4" style="width:100%;font-size:12px" placeholder="Una por línea: N° y fecha. Ej:&#10;93111 16-01-2026"></textarea>
+        <button class="btn btn-s" type="button" onclick="plmPegar()">Aplicar fechas</button>
+      </details>
       <div id="plm-resumen" style="font-size:13px;margin-bottom:8px"></div>
       <div style="max-height:46vh;overflow:auto"><table style="width:100%;font-size:12px"><thead><tr><th>Archivo</th><th>Ciudad</th><th>N°</th><th>Emisión</th><th>Tipo</th><th>Ámbito</th><th>Estado</th></tr></thead><tbody id="plm-tbody"></tbody></table></div>
     </div>
@@ -3316,6 +3320,15 @@ function plmDefectos() {
     else r.ambito = ['Vehículos'];
   });
   plmRender();
+}
+function plmPegar() {
+  let n = 0;
+  plVal('plm-fechas').split('\n').forEach(l => {
+    const m = l.match(/(\d{4,7})\D+(\d{2})-(\d{2})-(\d{4})/);
+    if (m) PLM.filter(r => r.ncert === m[1]).forEach(r => { r.emision = `${m[4]}-${m[3]}-${m[2]}`; n++; });
+  });
+  plmRender();
+  toast(`${n} fechas aplicadas.`);
 }
 function plmFecha(i, v) { PLM[i].emision = v; plmRender(true); }
 function plmRender(keep) {
