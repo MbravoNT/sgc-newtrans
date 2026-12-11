@@ -926,6 +926,7 @@ tr.bit-click{cursor:pointer}tr.bit-click:hover td{background:var(--gris-50)}
     <div class="page" id="page-plagas">
       <div class="ph">
         <div class="ph-text"><h1>Control de plagas</h1><p>Certificados de servicio MIP de Empresas Capurro — Cl. 8 Operación · carpeta 09.</p></div>
+        <button class="btn btn-s" id="pl-btn-masivo" style="display:none" onclick="abrirMasivoPlaga()">Carga masiva</button>
         <button class="btn btn-p" id="pl-btn-nuevo" style="display:none" onclick="abrirPlaga()">
           <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Cargar certificado
         </button>
@@ -1468,6 +1469,20 @@ tr.bit-click{cursor:pointer}tr.bit-click:hover td{background:var(--gris-50)}
       <div class="field"><label>Observaciones</label><textarea id="pl-obs" placeholder="Notas adicionales…" style="min-height:55px"></textarea></div>
     </div>
     <div class="mf"><button class="btn btn-s" onclick="cerrarPlaga()">Cancelar</button><button class="btn btn-p" id="pl-btn-guardar" onclick="guardarPlaga()">Guardar</button></div>
+  </div>
+</div>
+
+<!-- MODAL CARGA MASIVA PLAGAS -->
+<div class="modal-overlay" id="modal-plaga-masivo">
+  <div class="modal" style="max-width:980px">
+    <div class="mh"><h2>Carga masiva de certificados MIP</h2><button class="mclose" onclick="cerrarMasivoPlaga()"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="mb">
+      <div class="field"><label>PDF de Capurro (puedes elegir varios)</label><input type="file" id="plm-files" accept="application/pdf" multiple onchange="plmLeer(this.files)" /></div>
+      <p style="font-size:12px;color:var(--text-3,#777);margin:6px 0 10px">El N°, la fecha y la ciudad se leen del nombre del archivo. Si falta la fecha (Quilicura), escríbela en la fila.</p>
+      <div id="plm-resumen" style="font-size:13px;margin-bottom:8px"></div>
+      <div style="max-height:46vh;overflow:auto"><table style="width:100%;font-size:12px"><thead><tr><th>Archivo</th><th>Ciudad</th><th>N°</th><th>Emisión</th><th>Tipo</th><th>Ámbito</th><th>Estado</th></tr></thead><tbody id="plm-tbody"></tbody></table></div>
+    </div>
+    <div class="mf"><button class="btn btn-s" onclick="cerrarMasivoPlaga()">Cancelar</button><button class="btn btn-p" id="plm-btn" onclick="guardarMasivoPlaga()" disabled>Cargar</button></div>
   </div>
 </div>
 
@@ -3114,6 +3129,7 @@ function renderPlagas() {
   fa.innerHTML = plOpts(anios, 'Todos los años');
   fa.value = anios.includes(anioSel) ? anioSel : '';
   document.getElementById('pl-btn-nuevo').style.display = esGestor() ? '' : 'none';
+  document.getElementById('pl-btn-masivo').style.display = esGestor() ? '' : 'none';
 
   // Resumen: ciudades con al menos un certificado no vencido
   const todas = Object.values(PLAGA_ZONAS).flat();
@@ -3255,6 +3271,72 @@ async function delPlaga(id) {
   await cargarDatos();
   renderPlagas();
   toast('Certificado eliminado.');
+}
+
+
+// ═══ CARGA MASIVA PLAGAS ═══
+const plmNorm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+const plmZonaDe = c => Object.keys(PLAGA_ZONAS).find(z => PLAGA_ZONAS[z].includes(c));
+// Nombre tipo "DD-MM-2026 CERTIFICADO SERVICIOS MIP PROGRAMA N° 110244 ... CONCEPCION.pdf"; Quilicura trae solo "NN-2026".
+function plmParse(nombre) {
+  const n = plmNorm(nombre);
+  const ciudad = Object.values(PLAGA_ZONAS).flat().sort((a, b) => b.length - a.length).find(c => n.includes(plmNorm(c)));
+  const m = n.match(/N[°º]?\s*(\d{4,7})/), f = n.match(/^(\d{2})-(\d{2})-(\d{4})/);
+  return {
+    nombre, ciudad, zona: ciudad && plmZonaDe(ciudad), ncert: m && m[1],
+    emision: f ? `${f[3]}-${f[2]}-${f[1]}` : '',
+    tipo: n.includes('ASISTENCIA') ? 'Asistencia' : 'Programa',
+    ambito: n.includes('VEHICULO') ? ['Vehículos'] : ['Instalaciones']
+  };
+}
+let PLM = [];
+function plmEstado(r, i) {
+  if (!r.ciudad || !r.ncert) return 'No se reconoce ciudad o N°';
+  if (PLAGAS.some(x => x.ciudad === r.ciudad && x.n_certificado === r.ncert)) return 'Ya existe';
+  if (PLM.some((o, j) => j < i && o.ciudad === r.ciudad && o.ncert === r.ncert)) return 'Repetido en la lista';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(r.emision)) return 'Falta fecha';
+  return 'OK';
+}
+function plmLeer(files) {
+  PLM = [...files].filter(f => f.type === 'application/pdf').map(f => ({ ...plmParse(f.name), file: f }));
+  plmRender();
+}
+function plmFecha(i, v) { PLM[i].emision = v; plmRender(true); }
+function plmRender(keep) {
+  const est = PLM.map(plmEstado);
+  document.getElementById('plm-tbody').innerHTML = PLM.map((r, i) => `<tr>
+    <td title="${plEsc(r.nombre)}" style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${plEsc(r.nombre)}</td>
+    <td>${plEsc(r.ciudad || '—')}</td><td>${plEsc(r.ncert || '—')}</td>
+    <td><input type="date" value="${plEsc(r.emision)}" onchange="plmFecha(${i},this.value)" style="font-size:12px" /></td>
+    <td>${r.tipo}</td><td>${r.ambito.join(', ')}</td>
+    <td><span class="badge ${est[i] === 'OK' ? 'b-ok' : est[i] === 'Falta fecha' ? 'b-rev' : 'b-rojo'}">${est[i]}</span></td></tr>`).join('');
+  const ok = est.filter(e => e === 'OK').length;
+  document.getElementById('plm-resumen').textContent = PLM.length ? `${ok} de ${PLM.length} listos para cargar. Los demás se omiten.` : '';
+  document.getElementById('plm-btn').disabled = !ok;
+}
+function abrirMasivoPlaga() { PLM = []; document.getElementById('plm-files').value = ''; plmRender(); document.getElementById('modal-plaga-masivo').classList.add('open'); }
+function cerrarMasivoPlaga() { document.getElementById('modal-plaga-masivo').classList.remove('open'); }
+async function guardarMasivoPlaga() {
+  const btn = document.getElementById('plm-btn'), res = document.getElementById('plm-resumen');
+  const lista = PLM.filter((r, i) => plmEstado(r, i) === 'OK');
+  btn.disabled = true;
+  const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '-');
+  let hechos = 0, fallos = [];
+  for (const r of lista) {
+    res.textContent = `Cargando ${hechos + fallos.length + 1} de ${lista.length}…`;
+    const path = `09-plagas/${slug(r.zona)}/${slug(r.ciudad)}/${r.emision.slice(0, 4)}/${r.ncert}.pdf`;
+    const { error: e1 } = await sb.storage.from('sgc - docs').upload(path, r.file, { upsert: true, contentType: 'application/pdf' });
+    const { error: e2 } = e1 ? { error: e1 } : await sb.from('plagas_certificados').insert([{
+      zona: r.zona, ciudad: r.ciudad, n_certificado: r.ncert, fecha_emision: r.emision, vigencia_dias: 30,
+      tipo_servicio: r.tipo, ambito: r.ambito, patentes: [], archivo_path: path,
+      archivo_url: sb.storage.from('sgc - docs').getPublicUrl(path).data.publicUrl
+    }]);
+    e2 ? fallos.push(`${r.ciudad} N° ${r.ncert}: ${e2.message}`) : hechos++;
+  }
+  await cargarDatos();
+  renderPlagas();
+  cerrarMasivoPlaga();
+  toast(fallos.length ? `Cargados ${hechos}; ${fallos.length} con error (${fallos[0]})` : `${hechos} certificados cargados.`);
 }
 
 // ═══════════════════════════════════════
