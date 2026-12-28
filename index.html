@@ -534,9 +534,14 @@ tr.bit-click{cursor:pointer}tr.bit-click:hover td{background:var(--gris-50)}
     </div>
 
     <div class="page" id="page-carpeta-detalle">
-      <button class="back-btn" onclick="go('carpetas')"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>Volver al repositorio</button>
+      <button class="back-btn" id="detalle-volver" onclick="go('carpetas')"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>Volver al repositorio</button>
       <div class="ph"><div class="ph-text"><h1 id="detalle-titulo">—</h1><p id="detalle-desc">—</p></div>
-        <button class="btn btn-p" onclick="go('subir')"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Subir aquí</button>
+        <button class="btn btn-p" id="detalle-subir" onclick="go('subir')"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Subir aquí</button>
+        <a class="btn btn-p" id="detalle-plataforma" target="_blank" rel="noopener" style="display:none;text-decoration:none">Abrir en la plataforma</a>
+      </div>
+      <div id="detalle-patentes" style="display:none;margin-bottom:16px">
+        <input type="search" id="patente-buscar" aria-label="Buscar patente" placeholder="Buscar patente…" oninput="pintarPatentes()" style="padding:7px 10px;border:1px solid var(--gris-300);border-radius:var(--radio-sm);font-size:13px;margin-bottom:12px" />
+        <div class="folder-grid" id="patentes-grid"></div>
       </div>
       <div class="card">
         <div class="tw"><table>
@@ -899,8 +904,9 @@ tr.bit-click{cursor:pointer}tr.bit-click:hover td{background:var(--gris-50)}
       <div class="card">
         <div class="card-title">Vehículos calificados</div>
         <p style="font-size:13px;color:var(--gris-500);margin-bottom:12px">Los informes de calificación (INF-NTL-CAL-V-VEH-XX) se gestionan en la carpeta <strong>Calificación flota</strong> del repositorio. Cada vehículo refrigerado debe tener su informe vigente según NT 147.</p>
-        <div style="display:flex;gap:8px">
-          <button class="btn btn-p" onclick="verCarpeta('cal-flota')">Ver carpeta calificación</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <a class="btn btn-p" href="https://mbravont.github.io/calificacion-flota/" target="_blank" rel="noopener" style="text-decoration:none">Abrir plataforma de calificación</a>
+          <button class="btn btn-s" onclick="verCarpeta('cal-flota')">Ver carpetas por patente</button>
           <button class="btn btn-s" onclick="go('subir')">Subir informe de calificación</button>
         </div>
       </div>
@@ -1991,6 +1997,7 @@ function verCarpeta(cid) {
   if (!c) return;
   document.getElementById('detalle-titulo').textContent = c.nombre;
   document.getElementById('detalle-desc').textContent = c.desc + ' · ' + c.clausula;
+  prepararDetalle(c.id === 'cal-flota' ? 'patentes' : '');
   const docs = DOCS.filter(d=>d.carpeta_id===c.id);
   document.getElementById('detalle-tbody').innerHTML = docs.length
     ? docs.map(d=>`<tr>
@@ -2008,6 +2015,96 @@ function verCarpeta(cid) {
       </tr>`).join('')
     : '<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--gris-500)">Sin documentos en esta carpeta. <a onclick="go(\'subir\')" style="color:var(--azul-med);cursor:pointer">Subir el primero →</a></td></tr>';
   go('carpeta-detalle');
+}
+
+// ── Carpetas por patente: se leen de la plataforma de calificación con la sesión del SGC. Los archivos siguen en su depósito privado.
+const CAL_WEB = 'https://mbravont.github.io/calificacion-flota/';
+let PATENTES = [];
+let detalleActual = 0; // descarta respuestas que llegan después de cambiar de carpeta
+
+async function pedirCalificacion(ruta) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(`${SB_URL}/functions/v1/calificacion${ruta}`, { headers: { Authorization: `Bearer ${session?.access_token}`, apikey: SB_KEY } });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Error ${r.status}`);
+  return r;
+}
+
+function prepararDetalle(modo) {
+  const mostrar = (id, si) => document.getElementById(id).style.display = si ? '' : 'none';
+  const turno = ++detalleActual;
+  mostrar('detalle-patentes', modo === 'patentes');
+  mostrar('detalle-subir', modo !== 'patente' && !esLector());
+  mostrar('detalle-plataforma', modo === 'patente');
+  document.getElementById('detalle-volver').lastChild.textContent = modo === 'patente' ? 'Volver a las patentes' : 'Volver al repositorio';
+  document.getElementById('detalle-volver').onclick = () => modo === 'patente' ? verCarpeta('cal-flota') : go('carpetas');
+  if (modo === 'patentes') {
+    PATENTES = [];
+    document.getElementById('patente-buscar').value = '';
+    const grid = document.getElementById('patentes-grid');
+    grid.textContent = 'Cargando patentes…';
+    pedirCalificacion('/api/flota').then(r => r.json()).then(d => {
+      if (turno !== detalleActual) return;
+      PATENTES = d.vehiculos;
+      pintarPatentes();
+    }).catch(e => { if (turno === detalleActual) grid.textContent = 'No se pudieron cargar las patentes: ' + e.message; });
+  }
+  return turno;
+}
+
+function pintarPatentes() {
+  const limpio = t => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const q = limpio(document.getElementById('patente-buscar').value);
+  const ico = CARPETAS.find(c => c.id === '14-documentos').ico;
+  document.getElementById('patentes-grid').innerHTML = PATENTES.filter(v => limpio(v.patente).includes(q)).map(v => `
+    <div class="folder-card" tabindex="0" role="button" onclick="verPatente('${escB(v.patente)}')" onkeydown="if(event.key==='Enter')this.click()">
+      <div class="folder-icon"><svg viewBox="0 0 24 24">${ico}</svg></div>
+      <div style="flex:1;min-width:0">
+        <div class="folder-name">${escB(v.patente)}</div>
+        <div class="folder-meta">${escB([v.marca, v.modelo, v.zona].filter(Boolean).join(' · '))}</div>
+        <div class="folder-clausula"><span class="badge b-azul">${Number(v.aprobados)} de 5 etapas aprobadas</span></div>
+      </div>
+    </div>`).join('') || 'Sin patentes que coincidan.';
+}
+
+async function verPatente(patente) {
+  const turno = prepararDetalle('patente');
+  document.getElementById('detalle-titulo').textContent = patente;
+  document.getElementById('detalle-desc').textContent = 'Calificación flota · Se actualiza sola a medida que se completa en la plataforma · NT 147';
+  document.getElementById('detalle-plataforma').href = `${CAL_WEB}#${patente}/verano-iq`;
+  const tb = document.getElementById('detalle-tbody');
+  const aviso = t => tb.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--gris-500)">${escB(t)}</td></tr>`;
+  aviso('Cargando documentos…');
+  go('carpeta-detalle');
+  try {
+    const { items } = await (await pedirCalificacion('/api/expediente?patente=' + encodeURIComponent(patente))).json();
+    if (turno !== detalleActual) return;
+    const estados = { borrador:'Sin iniciar', 'en-ejecucion':'En ejecución', 'en-revision':'En revisión', aprobado:'Aprobada' };
+    const fila = (etapa, nombre, detalle, tipo, version, persona, estado, ruta) => `<tr>
+      <td><span class="code">${escB(etapa)}</span></td>
+      <td><strong style="color:var(--gris-900)">${escB(nombre)}</strong>${detalle ? `<br><small style="color:var(--gris-500)">${escB(detalle)}</small>` : ''}</td>
+      <td>${tipo}</td><td style="color:var(--gris-500)">${version}</td><td>${escB(persona)}</td><td>${escB(estado)}</td>
+      <td><button class="btn btn-s btn-sm" data-ruta="${escB(ruta)}" data-nombre="${escB(nombre)}" onclick="descargarCalificacion(this)">Descargar</button></td></tr>`;
+    const q = '?patente=' + encodeURIComponent(patente), suma = k => items.reduce((n, e) => n + e.progress[k], 0);
+    // El registro reúne todos los formularios guardados: crece a medida que se completan las pruebas.
+    const registro = items.some(e => e.history.length) ? fila('Registro', `Registro-Terreno-${patente}.html`, `${suma('done')} de ${suma('total')} pruebas con resultado`, 'Registro', 'Al día', '—',
+      items.every(e => e.status === 'aprobado') ? 'Aprobado' : 'En curso', '/registro-terreno' + q) : '';
+    tb.innerHTML = registro + items.map(e => {
+      const etapa = `${e.type} ${e.season}`, estado = estados[e.status] || e.status;
+      return fila(etapa, e.file, `Plantilla sin completar · ${e.progress.done} de ${e.progress.total} pruebas con resultado en la plataforma`, 'Protocolo', 'Borrador', '—', estado, `/protocolos/${e.id}${q}`)
+        + e.evidence.map(a => fila(etapa, a.name, a.testId ? 'Prueba ' + a.testId : 'Adjunto de la etapa', 'Adjunto', '—', a.person || '—', estado, `/etapas/${e.id}/evidencias/${a.id}${q}`)).join('');
+    }).join('');
+  } catch (e) { if (turno === detalleActual) aviso('No se pudo abrir la carpeta: ' + e.message); }
+}
+
+async function descargarCalificacion(btn) {
+  btn.disabled = true; btn.textContent = 'Descargando…';
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await (await pedirCalificacion(btn.dataset.ruta)).blob());
+    a.download = btn.dataset.nombre; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  } catch (e) { toast('No se pudo descargar: ' + e.message); }
+  finally { btn.disabled = false; btn.textContent = 'Descargar'; }
 }
 
 function renderTodos(docs) {
