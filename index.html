@@ -2019,7 +2019,7 @@ function verCarpeta(cid) {
 
 // ── Carpetas por patente: se leen de la plataforma de calificación con la sesión del SGC. Los archivos siguen en su depósito privado.
 const CAL_WEB = 'https://mbravont.github.io/calificacion-flota/';
-let PATENTES = [];
+let PATENTES = [], ETAPAS_CAL = 5;
 let detalleActual = 0; // descarta respuestas que llegan después de cambiar de carpeta
 
 async function pedirCalificacion(ruta) {
@@ -2044,7 +2044,7 @@ function prepararDetalle(modo) {
     grid.textContent = 'Cargando patentes…';
     pedirCalificacion('/api/flota').then(r => r.json()).then(d => {
       if (turno !== detalleActual) return;
-      PATENTES = d.vehiculos;
+      PATENTES = d.vehiculos; ETAPAS_CAL = d.etapas || 5;
       pintarPatentes();
     }).catch(e => { if (turno === detalleActual) grid.textContent = 'No se pudieron cargar las patentes: ' + e.message; });
   }
@@ -2061,7 +2061,7 @@ function pintarPatentes() {
       <div style="flex:1;min-width:0">
         <div class="folder-name">${escB(v.patente)}</div>
         <div class="folder-meta">${escB([v.marca, v.modelo, v.zona].filter(Boolean).join(' · '))}</div>
-        <div class="folder-clausula"><span class="badge b-azul">${Number(v.aprobados)} de 5 etapas aprobadas</span></div>
+        <div class="folder-clausula"><span class="badge b-azul">${Number(v.aprobados)} de ${ETAPAS_CAL} etapas aprobadas</span></div>
       </div>
     </div>`).join('') || 'Sin patentes que coincidan.';
 }
@@ -2089,7 +2089,7 @@ async function verPatente(patente) {
     const registro = items.some(e => e.history.length) ? fila('Registro', `Registro-Terreno-${patente}.html`, `${suma('done')} de ${suma('total')} pruebas con resultado`, 'Registro', 'Al día', '—',
       items.every(e => e.status === 'aprobado') ? 'Aprobado' : 'En curso', '/registro-terreno' + q) : '';
     tb.innerHTML = registro + items.map(e => {
-      const etapa = `${e.type} ${e.season}`, estado = estados[e.status] || e.status;
+      const etapa = `${e.type} ${e.label || e.season}`, estado = estados[e.status] || e.status;
       return fila(etapa, e.file, `Plantilla sin completar · ${e.progress.done} de ${e.progress.total} pruebas con resultado en la plataforma`, 'Protocolo', 'Borrador', '—', estado, `/protocolos/${e.id}${q}`)
         + e.evidence.map(a => fila(etapa, a.name, a.testId ? 'Prueba ' + a.testId : 'Adjunto de la etapa', 'Adjunto', '—', a.person || '—', estado, `/etapas/${e.id}/evidencias/${a.id}${q}`)).join('');
     }).join('');
