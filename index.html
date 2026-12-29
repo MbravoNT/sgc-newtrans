@@ -2070,38 +2070,50 @@ async function verPatente(patente) {
   const turno = prepararDetalle('patente');
   document.getElementById('detalle-titulo').textContent = patente;
   document.getElementById('detalle-desc').textContent = 'Calificación flota · Se actualiza sola a medida que se completa en la plataforma · NT 147';
-  document.getElementById('detalle-plataforma').href = `${CAL_WEB}#${patente}/verano-iq`;
+  document.getElementById('detalle-plataforma').href = `${CAL_WEB}#${patente}/documentos`;
   const tb = document.getElementById('detalle-tbody');
   const aviso = t => tb.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--gris-500)">${escB(t)}</td></tr>`;
   aviso('Cargando documentos…');
   go('carpeta-detalle');
   try {
-    const { items } = await (await pedirCalificacion('/api/expediente?patente=' + encodeURIComponent(patente))).json();
+    const { items, documentos } = await (await pedirCalificacion('/api/expediente?patente=' + encodeURIComponent(patente))).json();
     if (turno !== detalleActual) return;
     const estados = { borrador:'Sin iniciar', 'en-ejecucion':'En ejecución', 'en-revision':'En revisión', aprobado:'Aprobada' };
-    const fila = (etapa, nombre, detalle, tipo, version, persona, estado, ruta) => `<tr>
-      <td><span class="code">${escB(etapa)}</span></td>
-      <td><strong style="color:var(--gris-900)">${escB(nombre)}</strong>${detalle ? `<br><small style="color:var(--gris-500)">${escB(detalle)}</small>` : ''}</td>
-      <td>${tipo}</td><td style="color:var(--gris-500)">${version}</td><td>${escB(persona)}</td><td>${escB(estado)}</td>
-      <td><button class="btn btn-s btn-sm" data-ruta="${escB(ruta)}" data-nombre="${escB(nombre)}" onclick="descargarCalificacion(this)">Descargar</button></td></tr>`;
+    const boton = (ruta, nombre) => `<button class="btn btn-s btn-sm" data-ruta="${escB(ruta)}" data-nombre="${escB(nombre)}" onclick="descargarCalificacion(this)">Descargar</button>`;
+    const fila = (grupo, oculto, numero, nombre, archivo, estado) => `<tr data-grupo="${grupo}"${oculto ? ' hidden' : ''}>
+      <td><span class="code">${escB(numero)}</span></td>
+      <td><strong style="color:var(--gris-900)">${escB(nombre)}</strong><br><small style="color:var(--gris-500);overflow-wrap:anywhere">${escB(archivo ? [archivo.nombre, archivo.detalle].filter(Boolean).join(' · ') : 'Sin archivo')}</small></td>
+      <td>${archivo?.ruta.startsWith('/protocolos/') ? 'Word' : archivo ? 'Adjunto' : '—'}</td><td style="color:var(--gris-500)">—</td><td>${escB(archivo?.persona || '—')}</td><td>${escB(estado)}</td>
+      <td>${archivo ? boton(archivo.ruta, archivo.nombre) : ''}</td></tr>`;
     const q = '?patente=' + encodeURIComponent(patente), suma = k => items.reduce((n, e) => n + e.progress[k], 0);
     // El registro reúne todos los formularios guardados: crece a medida que se completan las pruebas.
-    const registro = items.some(e => e.history.length) ? fila('Registro', `Registro-Terreno-${patente}.html`, `${suma('done')} de ${suma('total')} pruebas con resultado`, 'Registro', 'Al día', '—',
-      items.every(e => e.status === 'aprobado') ? 'Aprobado' : 'En curso', '/registro-terreno' + q) : '';
-    tb.innerHTML = registro + items.map(e => {
-      const etapa = `${e.type} ${e.label || e.season}`, estado = estados[e.status] || e.status;
-      return fila(etapa, e.file, `Plantilla sin completar · ${e.progress.done} de ${e.progress.total} pruebas con resultado en la plataforma`, 'Protocolo', 'Borrador', '—', estado, `/protocolos/${e.id}${q}`)
-        + e.evidence.map(a => fila(etapa, a.name, a.testId ? 'Prueba ' + a.testId : 'Adjunto de la etapa', 'Adjunto', '—', a.person || '—', estado, `/etapas/${e.id}/evidencias/${a.id}${q}`)).join('');
-    }).join('');
+    const registro = items.some(e => e.history.length) ? fila('registro', false, 'Registro', 'Registro de terreno', { nombre: `Registro-Terreno-${patente}.html`, detalle: `${suma('done')} de ${suma('total')} pruebas con resultado`, ruta: '/registro-terreno' + q },
+      items.every(e => e.status === 'aprobado') ? 'Aprobado' : 'En curso') : '';
+    // Las mismas carpetas y numeración de la plataforma. Se abren solas las que ya tienen algo registrado.
+    tb.innerHTML = registro + documentos.flatMap((t, i) => t.carpetas.map((c, j) => {
+      const grupo = `g${i}-${j}`, etapas = items.filter(e => c.documentos.some(d => d.etapa === e.id));
+      const abierta = etapas.some(e => e.history.length), subidos = c.documentos.flatMap(d => d.archivos).concat(c.otros).filter(a => a.persona).length;
+      return `<tr><td colspan="7" style="background:var(--gris-50,#f5f7fa)"><button class="btn btn-s btn-sm" aria-expanded="${abierta}" onclick="alternarGrupo(this,'${grupo}')">${abierta ? 'Cerrar' : 'Abrir'}</button>
+        <strong style="margin-left:8px">${escB(c.nombre)}</strong> <small style="color:var(--gris-500)">${escB(t.nombre)} · ${c.documentos.length} documentos · ${subidos} archivo(s) subido(s)</small></td></tr>`
+        + c.documentos.map(d => { const e = items.find(x => x.id === d.etapa), estado = estados[e.status] || e.status; return (d.archivos.length ? d.archivos : [null]).map(a => fila(grupo, !abierta, d.numero, d.nombre, a, estado)).join(''); }).join('')
+        + c.otros.map(a => fila(grupo, !abierta, '—', 'Otros adjuntos', a, '—')).join('');
+    })).join('');
   } catch (e) { if (turno === detalleActual) aviso('No se pudo abrir la carpeta: ' + e.message); }
+}
+
+function alternarGrupo(btn, grupo) {
+  const abrir = btn.getAttribute('aria-expanded') !== 'true';
+  btn.setAttribute('aria-expanded', abrir); btn.textContent = abrir ? 'Cerrar' : 'Abrir';
+  document.querySelectorAll(`#detalle-tbody tr[data-grupo="${grupo}"]`).forEach(tr => { tr.hidden = !abrir; });
 }
 
 async function descargarCalificacion(btn) {
   btn.disabled = true; btn.textContent = 'Descargando…';
   try {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(await (await pedirCalificacion(btn.dataset.ruta)).blob());
-    a.download = btn.dataset.nombre; a.click();
+    const r = await pedirCalificacion(btn.dataset.ruta), propio = r.headers.get('content-disposition')?.match(/filename\*=UTF-8''(.+)$/)?.[1];
+    a.href = URL.createObjectURL(await r.blob());
+    a.download = propio ? decodeURIComponent(propio) : btn.dataset.nombre; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   } catch (e) { toast('No se pudo descargar: ' + e.message); }
   finally { btn.disabled = false; btn.textContent = 'Descargar'; }
