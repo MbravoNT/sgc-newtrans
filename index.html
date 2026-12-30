@@ -406,6 +406,10 @@ tr.bit-click{cursor:pointer}tr.bit-click:hover td{background:var(--gris-50)}
       <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
       Reclamos <span class="nav-pill np-rojo" id="rec-badge">0</span>
     </div>
+    <div class="nav-item" data-p="rg16" tabindex="0" role="button" onclick="go('rg16')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+      Reclamos agrupados RG-16
+    </div>
     <div class="nav-item" data-p="auditoria" tabindex="0" role="button" onclick="go('auditoria')">
       <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
       Auditorías <span class="nav-pill np-azul" id="aud-badge">0</span>
@@ -623,6 +627,36 @@ tr.bit-click{cursor:pointer}tr.bit-click:hover td{background:var(--gris-50)}
         <button class="btn btn-p" onclick="abrirNC()"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Registrar hallazgo</button>
       </div>
       <div class="card"><div id="nc-lista"></div></div>
+    </div>
+
+    <div class="page" id="page-rg16">
+      <div id="rg16-vista-lista">
+        <div class="ph">
+          <div class="ph-text"><h1>Reclamos agrupados por cliente · SGC-NEW-RG-16</h1><p>Un registro por cada grupo de reclamos recibido: se responde completo y se envía al cliente · Cl. 10.2 ISO 9001:2015</p></div>
+          <button class="btn btn-p rg16-gestor" onclick="abrirRegRG16()">Nuevo RG-16</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
+          <div id="rg16-tabs" style="display:flex;gap:8px"></div>
+          <input type="search" id="rg16-q" aria-label="Buscar" placeholder="Buscar N°, factura, OS, tipo, ciudad…" oninput="renderRG16()" style="padding:7px 10px;border:1px solid var(--gris-300);border-radius:var(--radio-sm);font-size:13px;flex:1;min-width:200px" />
+        </div>
+        <div class="card"><div class="tw"><table>
+          <thead><tr><th>N° RG-16</th><th>Semana</th><th>Recibido</th><th>Reclamos</th><th>Respondidos</th><th>Estado</th><th>Enviado</th><th></th></tr></thead>
+          <tbody id="rg16-lista"></tbody>
+        </table></div></div>
+      </div>
+      <div id="rg16-vista-detalle" style="display:none">
+        <div class="ph">
+          <div class="ph-text"><h1 id="rg16-det-titulo"></h1><p id="rg16-det-sub"></p></div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <button class="btn btn-s" onclick="RG16_SEL=null;renderRG16()">Volver</button>
+            <button class="btn btn-s rg16-gestor" onclick="abrirRegRG16(RG16_SEL)">Editar fechas</button>
+            <button class="btn btn-s" onclick="exportarRG16(RG16_SEL, this)">Exportar RG-16 (XLSX)</button>
+            <button class="btn btn-s rg16-gestor" id="rg16-enviar" onclick="enviarRG16()">Marcar como enviado</button>
+            <button class="btn btn-p rg16-gestor" id="rg16-nuevo" onclick="abrirRG16()">Agregar reclamo</button>
+          </div>
+        </div>
+        <div class="card"><div class="tw"><table id="rg16-tabla"><thead></thead><tbody></tbody></table></div></div>
+      </div>
     </div>
 
     <div class="page" id="page-reclamos">
@@ -1217,6 +1251,26 @@ tr.bit-click{cursor:pointer}tr.bit-click:hover td{background:var(--gris-50)}
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-rg16-reg">
+  <div class="modal" style="max-width:420px">
+    <div class="mh"><h2 id="rg16-reg-titulo">Nuevo RG-16</h2><button class="mclose" aria-label="Cerrar" onclick="cerrarRegRG16()"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="mb">
+      <div class="field"><label for="rg16-reg-cliente">Cliente *</label><select id="rg16-reg-cliente"></select></div>
+      <div class="field"><label for="rg16-reg-recepcion">Fecha en que llegó el grupo de reclamos *</label><input type="date" id="rg16-reg-recepcion" /></div>
+      <div class="field" id="rg16-reg-envio-campo"><label for="rg16-reg-envio">Fecha de envío al cliente</label><input type="date" id="rg16-reg-envio" /></div>
+    </div>
+    <div class="mf"><button class="btn btn-s" onclick="cerrarRegRG16()">Cancelar</button><button class="btn btn-p" id="rg16-reg-guardar" onclick="guardarRegRG16()">Guardar</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-rg16">
+  <div class="modal" style="width:760px">
+    <div class="mh"><h2 id="rg16-titulo">RG-16</h2><button class="mclose" aria-label="Cerrar" onclick="cerrarRG16()"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="mb" id="rg16-form"></div>
+    <div class="mf"><button class="btn btn-s" onclick="cerrarRG16()">Cancelar</button><button class="btn btn-p" id="rg16-guardar" onclick="guardarRG16()">Guardar</button></div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-seg">
   <div class="modal" style="max-width:640px">
     <div class="mh"><h2>Seguimiento RG-15</h2><button class="mclose" onclick="cerrarSeg()"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
@@ -1601,11 +1655,13 @@ function aplicarRol() {
   const itemHallazgos = document.querySelector('[data-p="hallazgos"]');
   const itemReclamos  = document.querySelector('[data-p="reclamos"]');
   const itemIndicadores = document.querySelector('[data-p="indicadores"]');
+  const itemRG16 = document.querySelector('[data-p="rg16"]');
 
   if (esLector()) {
     if (itemSubir)       itemSubir.style.display = 'none';
     if (itemHallazgos)   itemHallazgos.style.display = 'none';
     if (itemReclamos)    itemReclamos.style.display = 'none';
+    if (itemRG16)        itemRG16.style.display = 'none';
     if (itemIndicadores) itemIndicadores.style.display = 'none';
   }
 
@@ -1686,7 +1742,7 @@ function go(p) {
   document.querySelectorAll(`[data-p="${p}"]`).forEach(x => x.classList.add('active'));
   const fns = {
     inicio: renderInicio, carpetas: renderCarpetas, todos: () => renderTodos(DOCS),
-    hallazgos: renderNC, reclamos: renderRec, auditoria: renderAud,
+    hallazgos: renderNC, reclamos: renderRec, rg16: renderRG16, auditoria: renderAud,
     revision: renderRevision, indicadores: renderKPI,
     temp: renderTemp, proveedores: renderProveedores, plagas: renderPlagas,
     capacitaciones: renderCapacitaciones, lm: renderLM, lm02: renderLM02, caratulas: renderCaratulas,
@@ -1694,7 +1750,7 @@ function go(p) {
   };
   registrarUso('Acceso a módulo', p, PAGINAS[p] || p);
   if (fns[p]) fns[p]();
-  if (['inicio','carpetas','todos','lm','lm02','caratulas','hallazgos','reclamos','auditoria','revision','indicadores','temp','proveedores','plagas','capacitaciones'].includes(p) && sb) {
+  if (['inicio','carpetas','todos','lm','lm02','caratulas','hallazgos','reclamos','rg16','auditoria','revision','indicadores','temp','proveedores','plagas','capacitaciones'].includes(p) && sb) {
     cargarDatos().then(() => { if (fns[p]) fns[p](); });
   }
 }
@@ -1847,12 +1903,13 @@ let KPIS = [];
 let TEMPS = [];
 let PROVS = [];
 let PLAGAS = [];
+let RG16S = [];
 let CURSOS = [];
 let CAP_REGS = [];
 
 async function cargarDatos() {
   try {
-    const [docsRes, ncsRes, recsRes, audsRes, revRes, kpiRes, tempRes, provRes, cursosRes, capRes, plagasRes] = await Promise.all([
+    const [docsRes, ncsRes, recsRes, audsRes, revRes, kpiRes, tempRes, provRes, cursosRes, capRes, plagasRes, rg16Res] = await Promise.all([
       sb.from('documentos').select('*').order('created_at', { ascending: false }),
       sb.from('hallazgos').select('*').order('created_at', { ascending: false }),
       sb.from('reclamos').select('*').order('created_at', { ascending: false }),
@@ -1863,7 +1920,8 @@ async function cargarDatos() {
       sb.from('proveedores').select('*').order('nombre'),
       sb.from('capacitaciones').select('*').order('nombre'),
       sb.from('capacitacion_registros').select('*').order('fecha_completado', { ascending: false }),
-      sb.from('plagas_certificados').select('*').order('fecha_emision', { ascending: false })
+      sb.from('plagas_certificados').select('*').order('fecha_emision', { ascending: false }),
+      sb.from('rg16_registros').select('*').order('fecha_recepcion', { ascending: false }).order('id', { ascending: false })
     ]);
     if (docsRes.data) DOCS = docsRes.data.map(d => ({ ...d, desc: d.descripcion })).filter(d => esGestor() || d.carpeta_id !== OBS)
     if (docsRes.data) lmBadge();
@@ -1877,6 +1935,7 @@ async function cargarDatos() {
     if (cursosRes.data) CURSOS = cursosRes.data;
     if (capRes.data)    CAP_REGS = capRes.data;
     if (plagasRes.data) PLAGAS = plagasRes.data;
+    if (rg16Res.data) RG16S = rg16Res.data;
     // ponytail: PostgREST devuelve máx. 1000 filas; si se suben muchos cursos, filtrar por curso en la consulta
     const rm = await sb.from('registros_matriz').select('*').order('orden');
     if (rm.data) LM02 = rm.data;
@@ -2487,6 +2546,228 @@ function renderGraficoBarras(contId, data, campo) {
         <div style="background:var(--azul-med);width:${(v/max*100).toFixed(0)}%;height:8px;border-radius:4px"></div>
       </div>
     </div>`).join('');
+}
+
+// ═══════════════════════════════════════
+// RG-16 — un registro por grupo de reclamos recibido (rg16_registros); cada fila es un hallazgo RG-14 con su rg16_id.
+// ═══════════════════════════════════════
+const RG16_CLIENTES = ['Clinical Market', 'Novofarma'];   // agregar aquí un cliente nuevo
+let RG16_CLI = RG16_CLIENTES[0], RG16_SEL = null;
+// [campo en hallazgos, encabezado, subencabezado, tipo, ancho en Excel] — orden del formulario
+const RG16_COLS = [
+  ['fecha_deteccion','FECHA DEL HALLAZGO','','date',16],
+  ['fecha_recepcion','FECHA DE RECEPCIÓN DE INFORMACIÓN','','date',19],
+  ['tipo_incidencia','TIPO','','text',28],
+  ['factura','DOCUMENTO','FACTURA','text',16],
+  ['os','DOCUMENTO','OS','text',16],
+  ['resp_hallazgo_nombre','RESPONSABLE DE LA ACCIÓN (HALLAZGO)','NOMBRE','text',24],
+  ['resp_hallazgo_cargo','RESPONSABLE DE LA ACCIÓN (HALLAZGO)','ÁREA','text',17],
+  ['ciudad','CIUDAD / RUTA','','text',14],
+  ['descripcion','DESCRIPCIÓN DEL HALLAZGO','','area',70],
+  ['analisis_causa','ANÁLISIS DE CAUSA RAÍZ','DESCRIPCIÓN DE LA CAUSA','area',70],
+  ['causa_raiz','ANÁLISIS DE CAUSA RAÍZ','CAUSA RAÍZ','text',18],
+  ['resp_correctiva_nombre','RESPONSABLE DE LA ACCIÓN (CORRECTIVA)','NOMBRE','text',24],
+  ['resp_correctiva_cargo','RESPONSABLE DE LA ACCIÓN (CORRECTIVA)','ÁREA','text',17],
+  ['desc_accion_correctiva','DESCRIPCIÓN DE LA ACCIÓN (CORRECTIVA Y PREVENTIVA)','','area',70],
+  ['fecha_termino_programado','FECHA DE TÉRMINO PLAN DE ACTIVIDADES','PROGRAMADO','date',16],
+  ['fecha_termino_real','FECHA DE TÉRMINO PLAN DE ACTIVIDADES','REAL','date',16],
+  ['status_plan','STATUS DE PLAN DE ACTIVIDADES','(P=PENDIENTE R=RESUELTO)','pr',17],
+  ['fecha_seguimiento','FECHA SEGUIMIENTO DE EFECTIVIDAD DE ACCIÓN','','date',18],
+  ['status_seguimiento','STATUS DE SEGUIMIENTO EFECTIVIDAD DE ACCIÓN','(P=PENDIENTE R=RESUELTO)','pr',18],
+  ['accion_efectiva','¿ACCIÓN EFECTIVA?','SI','si',8],
+  ['accion_efectiva','¿ACCIÓN EFECTIVA?','NO','no',8],
+  ['fecha_cierre','FECHA DE CIERRE','','date',16]
+];
+const RG16_SECCIONES = {
+  fecha_deteccion:'I. HALLAZGO', analisis_causa:'II. ANÁLISIS DE CAUSA RAÍZ', resp_correctiva_nombre:'III. ACCIÓN CORRECTIVA Y PREVENTIVA',
+  fecha_termino_programado:'IV. PLAN DE ACTIVIDADES', fecha_seguimiento:'V. SEGUIMIENTO DE EFECTIVIDAD Y CIERRE'
+};
+// Orden del formulario: del hallazgo más antiguo al más reciente
+const rg16Filas = id => NCS.filter(n => n.rg16_id === id)
+  .sort((a, b) => (a.fecha_deteccion || '').localeCompare(b.fecha_deteccion || '') || a.id - b.id);
+const rg16Reg = id => RG16S.find(x => x.id === id);
+const rg16Resp = n => !!(n.analisis_causa && n.desc_accion_correctiva);   // respondido = tiene causa y acción
+const rg16Num = g => `${String(g.numero).padStart(3, '0')} / ${g.anio}`;
+function semanaISO(f) {
+  const d = new Date(f + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+  return Math.ceil(((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
+}
+
+// Encabezado de dos niveles: agrupa columnas contiguas con el mismo título
+function rg16Grupos() {
+  const g = [];
+  RG16_COLS.forEach((c, i) => { const u = g[g.length - 1]; u && u.t === c[1] ? u.n++ : g.push({ t: c[1], i, n: 1, sub: c[2] }); });
+  return g;
+}
+
+function renderRG16() {
+  const reg = rg16Reg(RG16_SEL);
+  document.querySelectorAll('.rg16-gestor').forEach(b => b.style.display = esGestor() ? '' : 'none');
+  document.getElementById('rg16-vista-lista').style.display = reg ? 'none' : '';
+  document.getElementById('rg16-vista-detalle').style.display = reg ? '' : 'none';
+  if (reg) return renderRG16Detalle(reg);
+  document.getElementById('rg16-tabs').innerHTML = RG16_CLIENTES.map((c, i) =>
+    `<button class="btn ${c === RG16_CLI ? 'btn-p' : 'btn-s'} btn-sm" aria-pressed="${c === RG16_CLI}" onclick="RG16_CLI=RG16_CLIENTES[${i}];renderRG16()">${c}</button>`).join('');
+  const q = document.getElementById('rg16-q').value.trim().toLowerCase();
+  document.getElementById('rg16-lista').innerHTML = RG16S.filter(g => g.cliente === RG16_CLI).map(g => [g, rg16Filas(g.id)])
+    .filter(([g, f]) => !q || [g.correlativo, ...f.flatMap(n => [n.correlativo, ...RG16_COLS.map(c => n[c[0]])])].join(' ').toLowerCase().includes(q))
+    .map(([g, f]) => { const ok = f.filter(rg16Resp).length; return `<tr>
+      <td><span class="code">${rg16Num(g)}</span></td><td>${semanaISO(g.fecha_recepcion)}</td><td>${fFecha(g.fecha_recepcion)}</td><td>${f.length}</td><td>${ok} de ${f.length}</td>
+      <td>${g.fecha_envio ? '<span class="badge b-ok">Enviado</span>' : f.length && ok === f.length ? '<span class="badge b-azul">Listo para enviar</span>' : '<span class="badge b-rev">En respuesta</span>'}</td>
+      <td>${fFecha(g.fecha_envio)}</td>
+      <td><div style="display:flex;gap:4px"><button class="btn btn-s btn-sm" onclick="RG16_SEL=${g.id};renderRG16()">Abrir</button><button class="btn btn-s btn-sm" onclick="exportarRG16(${g.id}, this)">Excel</button></div></td></tr>`; }).join('') ||
+    `<tr><td colspan="8" style="padding:28px;text-align:center;color:var(--gris-500)">${q ? 'Sin resultados.' : `Aún no hay registros RG-16 de ${RG16_CLI}.`}</td></tr>`;
+}
+
+function renderRG16Detalle(reg) {
+  const filas = rg16Filas(reg.id);
+  document.getElementById('rg16-det-titulo').textContent = `RG-16 N° ${rg16Num(reg)} · ${reg.cliente}`;
+  document.getElementById('rg16-det-sub').textContent = `Semana ${semanaISO(reg.fecha_recepcion)} · Recibido ${fFecha(reg.fecha_recepcion)} · ${reg.fecha_envio ? 'Enviado ' + fFecha(reg.fecha_envio) : 'Sin enviar'} · ${filas.filter(rg16Resp).length} de ${filas.length} reclamos respondidos`;
+  if (reg.fecha_envio) document.getElementById('rg16-enviar').style.display = 'none';
+  const g = rg16Grupos(), th = 'white-space:normal;min-width:90px;vertical-align:bottom';
+  document.querySelector('#rg16-tabla thead').innerHTML =
+    `<tr><th rowspan="2">N°</th><th rowspan="2">RG-14</th>${g.map(x => `<th style="${th}" ${x.n > 1 ? `colspan="${x.n}"` : x.sub ? '' : 'rowspan="2"'}>${x.t}</th>`).join('')}</tr>
+     <tr>${g.flatMap(x => RG16_COLS.slice(x.i, x.i + x.n)).filter(c => c[2]).map(c => `<th style="white-space:normal">${c[2]}</th>`).join('')}</tr>`;
+  const pr = v => v === 'R' ? '<span class="badge b-ok">R</span>' : '<span class="badge b-rev">P</span>';
+  const celda = (n, [k, , , t]) => t === 'date' ? `<td style="white-space:nowrap">${fFecha(n[k])}</td>`
+    : t === 'pr' ? `<td>${pr(n[k])}</td>`
+    : t === 'si' || t === 'no' ? `<td>${n[k] === (t === 'si') ? 'X' : ''}</td>`
+    : t === 'area' ? `<td><div style="min-width:280px;max-height:130px;overflow-y:auto;white-space:pre-line">${escB(n[k]) || '—'}</div></td>`
+    : `<td>${escB(n[k]) || '—'}</td>`;
+  document.querySelector('#rg16-tabla tbody').innerHTML = filas.map((n, i) => `<tr><td>${i + 1}</td>
+    <td><span class="code" style="font-size:11px">${String(n.numero_correlativo ?? '—').padStart(3, '0')}/${n.anio ?? ''}</span>
+      <div style="display:flex;gap:4px;margin-top:5px">${esGestor() ? `<button class="btn btn-s btn-sm" onclick="abrirRG16(${n.id})">Editar</button>` : ''}<button class="btn btn-s btn-sm" onclick="exportarNCPDF(${n.id})">PDF</button></div></td>
+    ${RG16_COLS.map(c => celda(n, c)).join('')}</tr>`).join('') ||
+    `<tr><td colspan="${RG16_COLS.length + 2}" style="padding:28px;color:var(--gris-500)">Este RG-16 aún no tiene reclamos.</td></tr>`;
+}
+
+let RG16_REG = null;
+function abrirRegRG16(id) {
+  const g = id ? rg16Reg(id) : null;
+  RG16_REG = g?.id || null;
+  document.getElementById('rg16-reg-titulo').textContent = g ? `RG-16 N° ${rg16Num(g)}` : 'Nuevo RG-16';
+  const sel = document.getElementById('rg16-reg-cliente');
+  sel.innerHTML = RG16_CLIENTES.map(c => `<option>${c}</option>`).join('');
+  sel.value = g?.cliente || RG16_CLI; sel.disabled = !!g;
+  document.getElementById('rg16-reg-recepcion').value = g?.fecha_recepcion || isoLocal(new Date());
+  document.getElementById('rg16-reg-envio').value = g?.fecha_envio || '';
+  document.getElementById('rg16-reg-envio-campo').style.display = g ? '' : 'none';
+  document.getElementById('modal-rg16-reg').classList.add('open');
+}
+function cerrarRegRG16() { document.getElementById('modal-rg16-reg').classList.remove('open'); }
+
+async function guardarRegRG16() {
+  const v = k => document.getElementById('rg16-reg-' + k).value || null;
+  const g = { fecha_recepcion: v('recepcion'), fecha_envio: v('envio') };
+  if (!g.fecha_recepcion) { toast('Indica la fecha en que llegó el grupo de reclamos.'); return; }
+  if (g.fecha_envio && g.fecha_envio < g.fecha_recepcion) { toast('El envío no puede ser anterior a la recepción.'); return; }
+  if (!RG16_REG) g.cliente = v('cliente');
+  const btn = document.getElementById('rg16-reg-guardar'); btn.disabled = true;
+  try {
+    const { data, error } = await (RG16_REG ? sb.from('rg16_registros').update(g).eq('id', RG16_REG) : sb.from('rg16_registros').insert([g])).select('id');
+    if (error || !data?.length) { toast('Error al guardar: ' + (error?.message || 'sin permiso.')); return; }
+    await cargarDatos(); RG16_SEL = data[0].id; RG16_CLI = rg16Reg(RG16_SEL)?.cliente || RG16_CLI;
+    cerrarRegRG16(); renderRG16(); toast('RG-16 guardado.');
+  } finally { btn.disabled = false; }
+}
+
+async function enviarRG16() {
+  const f = rg16Filas(RG16_SEL), faltan = f.filter(n => !rg16Resp(n)).length;
+  if (!f.length) { toast('Agrega los reclamos antes de marcarlo como enviado.'); return; }
+  if (!await confirmar(`${faltan ? `Hay ${faltan} reclamo(s) sin causa o sin acción. ` : ''}¿Marcar este RG-16 como enviado hoy al cliente?`)) return;
+  const { data, error } = await sb.from('rg16_registros').update({ fecha_envio: isoLocal(new Date()) }).eq('id', RG16_SEL).select('id');
+  if (error || !data?.length) { toast('Error: ' + (error?.message || 'sin permiso.')); return; }
+  await cargarDatos(); renderRG16(); toast('RG-16 marcado como enviado.');
+}
+
+let RG16_ID = null;
+function abrirRG16(id) {
+  const reg = rg16Reg(RG16_SEL), n = id ? NCS.find(x => x.id === id) : { fecha_recepcion: reg?.fecha_recepcion };
+  if (!n || !reg) return;
+  RG16_ID = id || null;
+  document.getElementById('rg16-titulo').textContent = `${id ? 'Editar' : 'Agregar'} reclamo — RG-16 N° ${rg16Num(reg)} · ${reg.cliente}`;
+  const oblig = ['fecha_deteccion', 'tipo_incidencia', 'descripcion'];
+  const campo = ([k, h, sub, t]) => {
+    const nom = (sub && t !== 'pr' ? `${h} — ${sub}` : h).toLowerCase().replace(/^./, c => c.toUpperCase()).replace(/— (.)/, (_, c) => '— ' + c.toUpperCase()).replace(/\bos$/i, 'OS');
+    const v = escB(n[k]), at = `id="rg16-${k}"`;
+    const ctl = t === 'area' ? `<textarea ${at}>${v}</textarea>`
+      : t === 'pr' ? `<select ${at}><option value="P">Pendiente</option><option value="R" ${n[k] === 'R' ? 'selected' : ''}>Resuelto</option></select>`
+      : t === 'si' ? `<select ${at}><option value="">Sin evaluar</option><option value="true" ${n[k] === true ? 'selected' : ''}>Sí</option><option value="false" ${n[k] === false ? 'selected' : ''}>No</option></select>`
+      : `<input type="${t}" ${at} value="${v}" ${k === 'tipo_incidencia' ? 'list="rg16-tipos"' : ''} />`;
+    return `<div class="field" style="${t === 'area' ? 'grid-column:1/-1' : ''}"><label for="rg16-${k}">${t === 'si' ? '¿Acción efectiva?' : nom}${oblig.includes(k) ? ' *' : ''}</label>${ctl}</div>`;
+  };
+  const tipos = [...new Set(['Daño de bulto o producto', 'Mal ruteo / mal direccionamiento', ...NCS.map(x => x.tipo_incidencia).filter(Boolean)])];
+  document.getElementById('rg16-form').innerHTML = `<datalist id="rg16-tipos">${tipos.map(t => `<option value="${escB(t)}">`).join('')}</datalist><div class="fr">` +
+    RG16_COLS.filter(c => c[3] !== 'no').map(c => (RG16_SECCIONES[c[0]] ? `<div style="grid-column:1/-1;font-size:11px;font-weight:bold;color:#fff;background:var(--azul);padding:5px 10px;border-radius:4px;margin-bottom:8px">${RG16_SECCIONES[c[0]]}</div>` : '') + campo(c)).join('') + '</div>';
+  document.getElementById('modal-rg16').classList.add('open');
+}
+function cerrarRG16() { document.getElementById('modal-rg16').classList.remove('open'); }
+
+async function guardarRG16() {
+  const f = {};
+  RG16_COLS.forEach(([k, , , t]) => {
+    if (t === 'no') return;
+    const v = document.getElementById('rg16-' + k).value.trim();
+    f[k] = t === 'si' ? (v ? v === 'true' : null) : v || null;
+  });
+  if (!f.fecha_deteccion || !f.tipo_incidencia || !f.descripcion) { toast('Completa fecha del hallazgo, tipo y descripción.'); return; }
+  const antes = RG16_COLS.find(c => c[3] === 'date' && f[c[0]] && f[c[0]] < f.fecha_deteccion);
+  if (antes) { toast(`«${antes[1].toLowerCase()}» no puede ser anterior a la fecha del hallazgo.`); return; }
+  // El RG-14 y su PDF leen «accion»: se completa sin pisar un texto propio del RG-14
+  const prev = RG16_ID && NCS.find(x => x.id === RG16_ID);
+  if (f.desc_accion_correctiva && (!prev?.accion || prev.accion === prev.desc_accion_correctiva)) f.accion = f.desc_accion_correctiva;
+  if (f.fecha_cierre) f.estado = 'Cerrada';
+  if (!RG16_ID) Object.assign(f, {   // lo que el RG-14 exige y el RG-16 no pide
+    rg16_id: RG16_SEL, cliente: rg16Reg(RG16_SEL).cliente, origen: 'Reclamo cliente', tipo: 'No conformidad', severidad: 'Media', estado: f.estado || 'Abierta',
+    titulo: f.tipo_incidencia + (f.factura ? ` — Factura ${f.factura}` : ''), emisor: rg16Reg(RG16_SEL).cliente,
+    area: f.resp_hallazgo_cargo, responsable: f.resp_hallazgo_nombre || 'Por definir', fecha_limite: f.fecha_termino_programado
+  });
+  const btn = document.getElementById('rg16-guardar'); btn.disabled = true;
+  try {
+    const { data, error } = await (RG16_ID ? sb.from('hallazgos').update(f).eq('id', RG16_ID) : sb.from('hallazgos').insert([f])).select('id');
+    if (error || !data?.length) { toast('Error al guardar: ' + (error?.message || 'sin permiso para modificar este registro.')); return; }
+    await cargarDatos(); cerrarRG16(); renderRG16();
+    toast('Reclamo guardado.');
+  } finally { btn.disabled = false; }
+}
+
+// Excel con el formato del formulario. ExcelJS se descarga solo al exportar (SheetJS gratuito no escribe colores ni bordes).
+async function exportarRG16(id, btn) {
+  const reg = rg16Reg(id), filas = rg16Filas(id);
+  if (!filas.length) { toast('Este RG-16 aún no tiene reclamos.'); return; }
+  btn.disabled = true;
+  try {
+    if (!window.ExcelJS) await new Promise((ok, mal) => {
+      const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+      s.onload = ok; s.onerror = () => mal(new Error('no se pudo cargar el generador de Excel')); document.head.append(s);
+    });
+    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('RG-16', { views: [{ state: 'frozen', ySplit: 6 }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+    const ult = RG16_COLS.length + 1, lado = { style: 'thin' }, borde = { top: lado, left: lado, bottom: lado, right: lado };
+    ws.columns = [{ width: 7 }, ...RG16_COLS.map(c => ({ width: c[4] }))];
+    ws.mergeCells(2, 1, 2, ult); ws.getCell(2, 1).value = 'ESTATUS DE ACCIONES CORRECTIVAS Y PREVENTIVAS';
+    ws.getCell(3, 1).value = `${reg.correlativo} · Cliente: ${reg.cliente} · Semana ${semanaISO(reg.fecha_recepcion)}`; ws.getCell(3, 1).font = { bold: true };
+    ws.getCell(5, 1).value = 'N°'; ws.mergeCells(5, 1, 6, 1);
+    rg16Grupos().forEach(x => {
+      ws.getCell(5, x.i + 2).value = x.t;
+      if (x.n > 1) ws.mergeCells(5, x.i + 2, 5, x.i + 1 + x.n); else if (!x.sub) ws.mergeCells(5, x.i + 2, 6, x.i + 2);
+    });
+    RG16_COLS.forEach((c, i) => { if (c[2]) ws.getCell(6, i + 2).value = c[2]; });
+    [2, 5, 6].forEach(f => { ws.getRow(f).height = f === 2 ? 20 : 34; for (let c = 1; c <= ult; c++) Object.assign(ws.getCell(f, c), {
+      font: { bold: true }, border: borde, alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
+      fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFED7D31' } } }); });
+    filas.forEach((n, i) => {
+      const fila = ws.addRow([i + 1, ...RG16_COLS.map(([k, , , t]) => t === 'si' || t === 'no' ? (n[k] === (t === 'si') ? 'X' : '')
+        : t === 'date' ? (n[k] ? new Date(n[k] + 'T00:00:00Z') : '-') : t === 'pr' ? n[k] || 'P' : n[k] || '-')]);
+      fila.height = Math.max(30, ...RG16_COLS.filter(c => c[3] === 'area').map(c => Math.ceil((n[c[0]] || '').length / 62) * 15 + 6));
+      fila.eachCell(c => { c.border = borde; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; if (c.value instanceof Date) c.numFmt = 'dd-mm-yyyy'; });
+    });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()]));
+    a.download = `SGC-NEW-RG-16_N${String(reg.numero).padStart(3, '0')}-${reg.anio}_Estatus_de_Acciones_Correctivas_y_Preventivas_${reg.cliente.replace(/\s+/g, '_')}.xlsx`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    registrarUso('Exportación', 'rg16', `Exportó ${reg.correlativo} de ${reg.cliente} (${filas.length} reclamos)`);
+  } catch (e) { toast('No se pudo exportar: ' + e.message); }
+  finally { btn.disabled = false; }
 }
 
 function abrirSeg(id) {
@@ -4017,7 +4298,7 @@ async function delCurso(id) {
 // ═══════════════════════════════════════
 const PAGINAS = {
   inicio:'Inicio', carpetas:'Carpetas', todos:'Todos los documentos', lm:'Lista Maestra', lm02:'Matriz de Registros', hallazgos:'Hallazgos / NC',
-  reclamos:'Reclamos', auditoria:'Auditorías', revision:'Revisión por la Dirección', indicadores:'Indicadores KPI',
+  reclamos:'Reclamos', rg16:'Reclamos agrupados RG-16', auditoria:'Auditorías', revision:'Revisión por la Dirección', indicadores:'Indicadores KPI',
   capacitaciones:'Capacitaciones', plagas:'Control de plagas', temp:'Control de temperatura', flota:'Flota', proveedores:'Proveedores',
   mantencion:'Mantención', subir:'Subir documento', bitacora:'Bitácora', auth:'Sesión', caratulas:'Documentos para descargar'
 };
@@ -4053,7 +4334,7 @@ async function descargarCaratula(id, btn) {
 const TABLAS_BIT = {
   auditorias:'Auditorías', capacitacion_registros:'Registro de capacitaciones', capacitaciones:'Capacitaciones',
   capacitacion_moodle:'Capacitaciones Moodle', documentos:'Documentos', registros_matriz:'Matriz de registros (LM-02)', hallazgos:'Hallazgos / NC',
-  kpi_indicadores:'Indicadores KPI', perfiles:'Usuarios y perfiles', proveedores:'Proveedores', reclamos:'Reclamos',
+  kpi_indicadores:'Indicadores KPI', perfiles:'Usuarios y perfiles', proveedores:'Proveedores', reclamos:'Reclamos', rg16_registros:'RG-16',
   revision_direccion:'Revisión por la Dirección', temp_alertas:'Control de temperatura', rg47_eventos:'RG-47',
   productos_rg35:'RG-35 Productos', flota_vehiculos:'Flota'
 };
