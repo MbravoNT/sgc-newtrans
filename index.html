@@ -747,7 +747,7 @@ tr.bit-click{cursor:pointer}tr.bit-click:hover td{background:var(--gris-50)}
           <div id="graf-ciudad"></div>
         </div>
         <div class="card">
-          <div class="card-title">Hallazgos por tipo</div>
+          <div class="card-title">Hallazgos por motivo (RG-14)</div>
           <div id="graf-tipo"></div>
         </div>
       </div>
@@ -1185,7 +1185,7 @@ tr.bit-click{cursor:pointer}tr.bit-click:hover td{background:var(--gris-50)}
           <option value="">—</option>
           <option>Deterioro</option><option>Entrega Errónea</option><option>Error Operacional</option>
           <option>Plazo de Entrega</option><option>Diferencia de Unidades</option><option>Bulto Ciego</option>
-          <option>Error de In House</option><option>Otros</option>
+          <option>Error de In House</option><option>Comportamiento inadecuado</option><option>Hurto</option><option>Mal direccionamiento</option><option>Otros</option><option>N/A</option>
         </select></div>
       </div>
       <div class="fr">
@@ -2525,7 +2525,7 @@ function renderRec() {
 
   renderGraficoBarras('graf-area', NCS, n => n.area);
   renderGraficoBarras('graf-ciudad', NCS, n => n.ciudad);
-  renderGraficoBarras('graf-tipo', NCS, n => n.tipo);
+  renderGraficoBarras('graf-tipo', NCS, n => n.clausula);   // clausula = «Motivo del Hallazgo» del RG-14
 }
 
 // Gráfico de barras horizontal simple (sin librerías): cuenta ocurrencias de campo(n) y dibuja barras con CSS.
@@ -2697,8 +2697,10 @@ function abrirRG16(id) {
     return `<div class="field" style="${t === 'area' ? 'grid-column:1/-1' : ''}"><label for="rg16-${k}">${t === 'si' ? '¿Acción efectiva?' : nom}${oblig.includes(k) ? ' *' : ''}</label>${ctl}</div>`;
   };
   const tipos = [...new Set(['Daño de bulto o producto', 'Mal ruteo / mal direccionamiento', ...NCS.map(x => x.tipo_incidencia).filter(Boolean)])];
-  document.getElementById('rg16-form').innerHTML = `<datalist id="rg16-tipos">${tipos.map(t => `<option value="${escB(t)}">`).join('')}</datalist><div class="fr">` +
+  document.getElementById('rg16-form').innerHTML = `<datalist id="rg16-tipos">${tipos.map(t => `<option value="${escB(t)}">`).join('')}</datalist>
+    <div class="field"><label for="rg16-motivo">Motivo del hallazgo (RG-14) *</label><select id="rg16-motivo">${document.getElementById('nc-cl').innerHTML}</select></div><div class="fr">` +
     RG16_COLS.filter(c => c[3] !== 'no').map(c => (RG16_SECCIONES[c[0]] ? `<div style="grid-column:1/-1;font-size:11px;font-weight:bold;color:#fff;background:var(--azul);padding:5px 10px;border-radius:4px;margin-bottom:8px">${RG16_SECCIONES[c[0]]}</div>` : '') + campo(c)).join('') + '</div>';
+  document.getElementById('rg16-motivo').value = n.clausula || '';
   document.getElementById('modal-rg16').classList.add('open');
 }
 function cerrarRG16() { document.getElementById('modal-rg16').classList.remove('open'); }
@@ -2710,7 +2712,8 @@ async function guardarRG16() {
     const v = document.getElementById('rg16-' + k).value.trim();
     f[k] = t === 'si' ? (v ? v === 'true' : null) : v || null;
   });
-  if (!f.fecha_deteccion || !f.tipo_incidencia || !f.descripcion) { toast('Completa fecha del hallazgo, tipo y descripción.'); return; }
+  f.clausula = document.getElementById('rg16-motivo').value;
+  if (!f.clausula || !f.fecha_deteccion || !f.tipo_incidencia || !f.descripcion) { toast('Completa motivo, fecha del hallazgo, tipo y descripción.'); return; }
   const antes = RG16_COLS.find(c => c[3] === 'date' && f[c[0]] && f[c[0]] < f.fecha_deteccion);
   if (antes) { toast(`«${antes[1].toLowerCase()}» no puede ser anterior a la fecha del hallazgo.`); return; }
   // El RG-14 y su PDF leen «accion»: se completa sin pisar un texto propio del RG-14
@@ -2824,6 +2827,7 @@ async function guardarSeg() {
     justificacion_eficacia:  document.getElementById('seg-justificacion-eficacia').value.trim(),
     cerrado_por:             document.getElementById('seg-cerrado-por').value.trim(),
   };
+  if (updates.fecha_cierre) updates.estado = 'Cerrada';
   const { error } = await sb.from('hallazgos').update(updates).eq('id', id);
   if (error) { toast('Error al guardar seguimiento: ' + error.message); return; }
   await cargarDatos();
