@@ -1185,7 +1185,7 @@ tr.bit-click{cursor:pointer}tr.bit-click:hover td{background:var(--gris-50)}
           <option value="">—</option>
           <option>Deterioro</option><option>Entrega Errónea</option><option>Error Operacional</option>
           <option>Plazo de Entrega</option><option>Diferencia de Unidades</option><option>Bulto Ciego</option>
-          <option>Error de In House</option><option>Comportamiento inadecuado</option><option>Hurto</option><option>Mal direccionamiento</option><option>Otros</option><option>N/A</option>
+          <option>Error de In House</option><option>Comportamiento inadecuado</option><option>Hurto</option><option>Mal direccionamiento</option><option>Plazos información y cedibles</option><option>Documentación del pedido</option><option>Despacho destino erróneo</option><option>Plazo procesos internos</option><option>Cadena de Frío</option><option>Otros</option><option>N/A</option>
         </select></div>
       </div>
       <div class="fr">
@@ -2696,7 +2696,7 @@ function abrirRG16(id) {
       : `<input type="${t}" ${at} value="${v}" ${k === 'tipo_incidencia' ? 'list="rg16-tipos"' : ''} />`;
     return `<div class="field" style="${t === 'area' ? 'grid-column:1/-1' : ''}"><label for="rg16-${k}">${t === 'si' ? '¿Acción efectiva?' : nom}${oblig.includes(k) ? ' *' : ''}</label>${ctl}</div>`;
   };
-  const tipos = [...new Set(['Daño de bulto o producto', 'Mal ruteo / mal direccionamiento', ...NCS.map(x => x.tipo_incidencia).filter(Boolean)])];
+  const tipos = ['Mal ruteo / mal direccionamiento', 'Plazos entrega', 'Plazos información y cedibles', 'Diferencia de Unidades', 'Documentación del pedido', 'Despacho destino erróneo', 'Deterioros', 'Plazo procesos internos', 'Otros', 'Cadena de Frío'];
   document.getElementById('rg16-form').innerHTML = `<datalist id="rg16-tipos">${tipos.map(t => `<option value="${escB(t)}">`).join('')}</datalist>
     <div class="field"><label for="rg16-motivo">Motivo del hallazgo (RG-14) *</label><select id="rg16-motivo">${document.getElementById('nc-cl').innerHTML}</select></div><div class="fr">` +
     RG16_COLS.filter(c => c[3] !== 'no').map(c => (RG16_SECCIONES[c[0]] ? `<div style="grid-column:1/-1;font-size:11px;font-weight:bold;color:#fff;background:var(--azul);padding:5px 10px;border-radius:4px;margin-bottom:8px">${RG16_SECCIONES[c[0]]}</div>` : '') + campo(c)).join('') + '</div>';
